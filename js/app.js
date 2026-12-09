@@ -1,4 +1,4 @@
-/* js/app.js — Drama Portal v4 · grouped rail + separated management pages. */
+/* js/app.js — Drama Portal v4.1 · name-label style rail (.grp/.lbl/.bdg) + live badges. */
 (function(){
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -101,6 +101,18 @@ function statusPill(s){return s?'<span class="ust '+esc(s)+'">'+esc(t('c.'+s))+'
 function deptChecks(container,departments,all){
   $(container).innerHTML=Object.entries(S.depts).map(([d,v])=>'<label class="check"><input type="checkbox" value="'+esc(d)+'"'+(!all&&departments&&departments[d]?' checked':'')+(all?' disabled':'')+'><span>'+esc(I18N.lang==='zh'?v.zh:v.en)+'</span></label>').join('');
 }
+function updateBadges(){
+  try{
+    const r=role(),td=today();
+    const nEv=activeEvents().filter(([id,e])=>e.date===td).length;
+    const eb=$('evBdg');if(eb){eb.hidden=!nEv;eb.textContent=nEv;}
+    let nNa=0;
+    if(r==='admin')nNa=Object.values(S.na).filter(n=>n.status==='pending').length;
+    else if(r==='head')nNa=Object.values(S.na).filter(n=>{const u=S.users[n.uid];return n.status==='pending'&&n.uid!==me().uid&&u&&u.department===prof().department;}).length;
+    else nNa=Object.values(S.na).filter(n=>n.uid===me().uid&&n.status==='rejected').length;
+    const nb=$('naBdg');if(nb){nb.hidden=!nNa;nb.textContent=nNa>99?'99+':nNa;}
+  }catch(e){}
+}
 
 function attach(){
   if(attached)return;attached=true;
@@ -163,7 +175,7 @@ function syncNaView(){
 function applyRoleUI(){
   const r=role();
   document.querySelectorAll('.rail button[data-tab]').forEach(b=>{b.hidden=TABS[b.dataset.tab].indexOf(r)<0;});
-  document.querySelectorAll('.rail .cat').forEach(c=>{const items=CATS[c.dataset.cat]||[];c.hidden=items.every(k=>TABS[k].indexOf(r)<0);});
+  document.querySelectorAll('.rail .grp').forEach(c=>{const items=CATS[c.dataset.cat]||[];c.hidden=items.every(k=>TABS[k].indexOf(r)<0);});
   if(r==='member'){S.attView='my';S.naView='my';}
   else{
     if(S.attView!=='manage'&&S.attView!=='my')S.attView='manage';
@@ -191,6 +203,7 @@ function applyRoleUI(){
 }
 function refresh(){
   if(!S.ready)return;
+  updateBadges();
   if(S.tab==='schedule')renderSchedule();
   else if(S.tab==='events')renderEvents();
   else if(S.tab==='days')renderDays();
