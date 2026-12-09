@@ -1,4 +1,4 @@
-/* js/app.js — Drama Portal v3.5: reusable event presets with auto-apply on new events. */
+/* js/app.js — Drama Portal v4 · grouped rail + separated management pages. */
 (function(){
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,7 +12,8 @@ const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>ymd(new Date());
 const STATS=['present','late','absent','excused'];
-const TABS={schedule:['admin','head','member'],attendance:['admin','head','member'],na:['admin','head','member'],members:['admin','head'],audit:['admin'],settings:['admin'],profile:['admin','head','member']};
+const TABS={schedule:['admin','head','member'],events:['admin','head','member'],days:['admin'],presets:['admin'],attendance:['admin','head','member'],na:['admin','head','member'],members:['admin','head'],departments:['admin'],audit:['admin'],system:['admin'],profile:['admin','head','member']};
+const CATS={events:['schedule','events','days','presets'],att:['attendance','na'],people:['members','departments'],sys:['audit','system'],me:['profile']};
 const DEFAULT_DEPTS={acting:{zh:'演員',en:'Acting',short:'ACT'},backstage:{zh:'後台',en:'Backstage',short:'BS'},lighting:{zh:'燈光',en:'Lighting',short:'LGT'},sound:{zh:'音響',en:'Sound',short:'SND'},props:{zh:'道具',en:'Props',short:'PRP'},costume:{zh:'服裝',en:'Costume',short:'CST'},makeup:{zh:'化妝',en:'Makeup',short:'MKU'},publicity:{zh:'宣傳',en:'Publicity',short:'PUB'}};
 const HK={
 '2026-01-01':{zh:'元旦',en:'New Year\u2019s Day'},'2026-02-17':{zh:'農曆年初一',en:'Lunar New Year\u2019s Day'},'2026-02-18':{zh:'農曆年初二',en:'Second day of LNY'},'2026-02-19':{zh:'農曆年初三',en:'Third day of LNY'},'2026-04-03':{zh:'耶穌受難節',en:'Good Friday'},'2026-04-04':{zh:'耶穌受難節翌日',en:'Day after Good Friday'},'2026-04-06':{zh:'復活節星期一',en:'Easter Monday'},'2026-04-07':{zh:'清明節翌日（補假）',en:'Ching Ming in lieu'},'2026-05-01':{zh:'勞動節',en:'Labour Day'},'2026-05-25':{zh:'佛誕翌日',en:'Day after Buddha\u2019s Birthday'},'2026-06-19':{zh:'端午節',en:'Tuen Ng Festival'},'2026-07-01':{zh:'特區成立紀念日',en:'HKSAR Establishment Day'},'2026-09-26':{zh:'中秋節翌日',en:'Day after Mid-Autumn'},'2026-10-01':{zh:'國慶日',en:'National Day'},'2026-10-19':{zh:'重陽節翌日',en:'Day after Chung Yeung'},'2026-12-25':{zh:'聖誕節',en:'Christmas Day'},'2026-12-26':{zh:'聖誕節翌日',en:'Boxing Day'},
@@ -27,7 +28,7 @@ classNo:['classno','classnumber','班號','班号','學號','学号'],
 department:['department','dept','組別','组别','部門','部门'],
 role:['role','角色','權限','权限']
 };
-const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},presets:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',attView:'manage',naView:'all',naFilter:'all',naSel:'',memQ:'',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
+const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},presets:{},tab:'schedule',calY:0,calM:0,sel:today(),daySel:today(),attEvent:'',attDept:'all',attView:'manage',naView:'all',naFilter:'all',naSel:'',memQ:'',evQ:'',evType:'all',evDept:'all',evStatus:'active',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
 let evEdit=null,evPresetSel='',psEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,naKind='absent',rsKind='absent',impRows=[],wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
 const ENV={};
 
@@ -85,6 +86,7 @@ function setKindUI(segId,kind,wrapId,labelId,inputId){
 }
 function canReview(n){const u=S.users[n.uid];return role()==='admin'||(role()==='head'&&n.uid!==me().uid&&u&&u.department===prof().department);}
 function dayMarkName(m){if(!m)return'';return m.label||(I18N.lang==='zh'?m.zh:m.en)||'';}
+function dayTypeLabel(m){return m.type==='hk'?t('sc.legendHk'):m.type==='school'?t('sc.legendSchool'):t('sc.legendHoliday');}
 function log(kind,action,target,d){try{R().child('audit').push({at:Date.now(),by:me().uid,byName:nameU(prof()),kind,action,target:target||'',d:d||{},env:Object.assign({},ENV)}).catch(()=>{});}catch(e){}}
 function nlog(nid,action,d){try{R().child('naLog/'+nid).push({at:Date.now(),by:me().uid,byName:nameU(prof()),action,d:d||{},env:Object.assign({},ENV)}).catch(()=>{});}catch(e){}}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
@@ -161,6 +163,7 @@ function syncNaView(){
 function applyRoleUI(){
   const r=role();
   document.querySelectorAll('.rail button[data-tab]').forEach(b=>{b.hidden=TABS[b.dataset.tab].indexOf(r)<0;});
+  document.querySelectorAll('.rail .cat').forEach(c=>{const items=CATS[c.dataset.cat]||[];c.hidden=items.every(k=>TABS[k].indexOf(r)<0);});
   if(r==='member'){S.attView='my';S.naView='my';}
   else{
     if(S.attView!=='manage'&&S.attView!=='my')S.attView='manage';
@@ -171,6 +174,7 @@ function applyRoleUI(){
   $('attViewWrap').hidden=r==='member';
   $('naViewWrap').hidden=r==='member';
   $('btnAddEvent').hidden=r!=='admin';
+  $('btnAddEvent2').hidden=r!=='admin';
   $('btnAddMember').hidden=r!=='admin';
   $('btnImport').hidden=r!=='admin';
   $('btnExportXlsx').hidden=r!=='admin';
@@ -178,7 +182,7 @@ function applyRoleUI(){
   $('attDeptWrap').hidden=r!=='admin';
   $('memFoot').hidden=r!=='admin';
   $('attHeadNote').hidden=r!=='head';
-  $('dayEdit').hidden=r!=='admin';
+  $('dayManageBtn').hidden=r!=='admin';
   if(r==='head')$('attHeadNote').textContent=t('at.headNote',{dept:deptName(prof().department)});
   S.naFilter=r==='admin'?'pending':'all';$('naFilter').value=S.naFilter;
   if(TABS[S.tab].indexOf(r)<0)S.tab='schedule';
@@ -188,11 +192,15 @@ function applyRoleUI(){
 function refresh(){
   if(!S.ready)return;
   if(S.tab==='schedule')renderSchedule();
+  else if(S.tab==='events')renderEvents();
+  else if(S.tab==='days')renderDays();
+  else if(S.tab==='presets')renderPresets();
   else if(S.tab==='attendance')renderAttendance();
   else if(S.tab==='na')renderNA();
   else if(S.tab==='members')renderMembers();
+  else if(S.tab==='departments')renderDepartments();
   else if(S.tab==='audit')renderAudit();
-  else if(S.tab==='settings')renderSettings();
+  else if(S.tab==='system')renderSystem();
   else if(S.tab==='profile')renderProfile();
 }
 
@@ -219,13 +227,8 @@ function renderSchedule(){
   $('dayTitle').textContent=fmtFull(S.sel);
   const mk=S.days[S.sel];
   const chip=$('dayMarkChip');
-  if(mk){chip.hidden=false;chip.textContent=(mk.type==='hk'?t('sc.legendHk'):mk.type==='school'?t('sc.legendSchool'):t('sc.legendHoliday'))+(dayMarkName(mk)?' · '+dayMarkName(mk):'');}
+  if(mk){chip.hidden=false;chip.textContent=dayTypeLabel(mk)+(dayMarkName(mk)?' · '+dayMarkName(mk):'');}
   else chip.hidden=true;
-  if(role()==='admin'){
-    $('dayType').value=mk?mk.type:'none';
-    $('dayLabel').value=mk?(mk.label||''):'';
-    $('dayHkRestore').hidden=!(HK[S.sel]&&(!mk||mk.type!=='hk'));
-  }
   const list=(byDate[S.sel]||[]);
   $('dayList').innerHTML=list.map(([id,ev])=>{
     const r=role(),mine=targets(ev,prof().department);
@@ -241,8 +244,48 @@ function renderSchedule(){
   }).join('')||'<p class="muted" style="padding:10px 0">'+esc(t('sc.none'))+'</p>';
 }
 
-/* ---------- event presets ---------- */
+function renderEvents(){
+  const r=role();
+  $('evDeptF').innerHTML='<option value="all">'+esc(t('ev.deptAll'))+'</option>'+Object.entries(S.depts).map(([d,v])=>'<option value="'+esc(d)+'">'+esc(I18N.lang==='zh'?v.zh:v.en)+'</option>').join('');
+  $('evDeptF').value=S.evDept;
+  let list=Object.entries(S.events);
+  if(S.evStatus==='active')list=list.filter(([id,e])=>!e.archived);
+  else if(S.evStatus==='archived')list=list.filter(([id,e])=>e.archived);
+  if(S.evType!=='all')list=list.filter(([id,e])=>(e.type||'rehearsal')===S.evType);
+  if(S.evDept!=='all')list=list.filter(([id,e])=>e.departments==='all'||(e.departments&&e.departments[S.evDept]));
+  const q=S.evQ.toLowerCase();
+  if(q)list=list.filter(([id,e])=>[e.title,e.location,e.notes].join(' ').toLowerCase().indexOf(q)>=0);
+  list.sort((a,b)=>evKey(b[1]).localeCompare(evKey(a[1])));
+  const cols=['c.date','c.title','c.type','c.time','c.location','c.dept','c.status'].concat(r==='admin'?['c.actions']:[]);
+  $('eventsHead').innerHTML='<tr>'+cols.map(k=>'<th>'+esc(t(k))+'</th>').join('')+'</tr>';
+  $('eventsBody').innerHTML=list.map(([id,e])=>{
+    const acts=r==='admin'?'<button class="btn ghost mini" data-eedit="'+esc(id)+'">'+esc(t('c.edit'))+'</button> '+(e.archived?'<button class="btn ok mini" data-erestore="'+esc(id)+'">'+esc(t('sc.restore'))+'</button>':'<button class="btn warn mini" data-earch="'+esc(id)+'">'+esc(t('sc.archive'))+'</button>'):'';
+    return '<tr><td class="mono">'+esc(e.date)+'</td><td><b>'+esc(e.title)+'</b></td><td><span class="chip">'+esc(t('sc.type.'+(e.type||'rehearsal')))+'</span></td><td class="mono">'+esc(evTime(e)||'—')+'</td><td>'+esc(e.location||'—')+'</td><td><span class="chip">'+esc(evDeptShort(e))+'</span></td><td>'+(e.archived?'<span class="ust">'+esc(t('sc.archived'))+'</span>':'<span class="ust approved">'+esc(t('ev.statusActive'))+'</span>')+'</td>'+(r==='admin'?'<td>'+acts+'</td>':'')+'</tr>';
+  }).join('')||emptyRow(cols.length,'ev.none');
+}
+
+function renderDays(){
+  $('dayDate').value=S.daySel;
+  const mk=S.days[S.daySel];
+  $('dayType').value=mk?mk.type:'none';
+  $('dayLabel').value=mk?(mk.label||''):'';
+  $('dayHkRestore').hidden=!(HK[S.daySel]&&(!mk||mk.type!=='hk'));
+  $('hkCount').textContent=t('sc.hkCount',{n:Object.values(S.days).filter(m=>m&&m.type==='hk').length});
+  const marks=Object.entries(S.days).filter(([d,m])=>m&&m.type).sort((a,b)=>a[0].localeCompare(b[0]));
+  $('marksList').innerHTML=marks.map(([d,m])=>'<div class="hit"><span class="chip mono">'+esc(d)+'</span><span class="chip">'+esc(dayTypeLabel(m))+'</span><b>'+esc(dayMarkName(m)||'—')+'</b><span class="spacer"></span><button class="btn ghost mini" data-medit="'+esc(d)+'">'+esc(t('c.edit'))+'</button><button class="btn bad mini" data-mdel="'+esc(d)+'">'+esc(t('c.delete'))+'</button></div>').join('')||'<p class="muted">'+esc(t('dy.none'))+'</p>';
+}
+
 function presetSorted(){return Object.entries(S.presets).sort((a,b)=>((b[1].def?1:0)-(a[1].def?1:0))||((b[1].use||0)-(a[1].use||0))||String(a[1].name||'').localeCompare(String(b[1].name||'')));}
+function renderPresets(){
+  $('presetList').innerHTML=presetSorted().map(([id,p])=>{
+    const chips='<span class="chip">'+esc(t('sc.type.'+(p.type||'rehearsal')))+'</span>'
+      +(p.start?'<span class="chip mono">'+esc(p.start+(p.end?'–'+p.end:''))+'</span>':'')
+      +'<span class="chip">'+esc(p.departments==='all'?t('sc.allDpt'):Object.keys(p.departments||{}).map(deptShort).join('+'))+'</span>'
+      +(p.location?'<span class="chip">'+esc(p.location)+'</span>':'')
+      +'<span class="chip">'+esc(t('ev.psUse',{n:p.use||0}))+'</span>';
+    return '<div class="hit ps-row"><button class="ps-star'+(p.def?' on':'')+'" data-psdef="'+esc(id)+'" title="'+esc(t(p.def?'ev.psUnstar':'ev.psStar'))+'">'+(p.def?'★':'☆')+'</button><b>'+esc(p.name||'')+'</b><span class="chips">'+chips+'</span><span class="spacer"></span><button class="btn ghost mini" data-psedit="'+esc(id)+'">'+esc(t('c.edit'))+'</button><button class="btn bad mini" data-psdel="'+esc(id)+'">'+esc(t('c.delete'))+'</button></div>';
+  }).join('')||'<p class="muted">'+esc(t('ev.psNone'))+'</p>';
+}
 function renderPresetOptions(){
   $('evPreset').innerHTML='<option value="">'+esc(t('ev.blank'))+'</option>'+presetSorted().map(([id,p])=>'<option value="'+esc(id)+'">'+(p.def?'★ ':'')+esc(p.name||'')+'</option>').join('');
   $('evPreset').value=evPresetSel&&S.presets[evPresetSel]?evPresetSel:'';
@@ -299,10 +342,7 @@ async function savePreset(){
     log('event',psEdit?'preset-edit':'preset-add',id,{name});
     toast(t('ev.psSaved'));
     closeModal('presetModal');
-    if($('eventModal').classList.contains('on')){
-      evPresetSel=id;renderPresetOptions();
-      const h=$('evPresetHint');h.hidden=false;h.textContent=t('ev.applied',{name});
-    }
+    if($('eventModal').classList.contains('on')){evPresetSel=id;renderPresetOptions();const h=$('evPresetHint');h.hidden=false;h.textContent=t('ev.applied',{name});}
   }catch(x){fail(x);}
 }
 async function deletePreset(id){
@@ -823,6 +863,9 @@ function exportMembers(){
   log('system','export-members','',{n:rows.length-1});
 }
 
+function renderDepartments(){
+  $('deptList').innerHTML=Object.entries(S.depts).map(([d,v])=>'<div class="hit"><b>'+esc(v.zh)+'</b><span class="muted">'+esc(v.en)+'</span><span class="chip">'+esc(d)+'</span><span class="spacer"></span><button class="btn bad mini" data-ddel="'+esc(d)+'">'+esc(t('c.delete'))+'</button></div>').join('')||'<p class="muted">'+esc(t('c.noData'))+'</p>';
+}
 function renderAudit(){
   let list=Object.entries(S.audit).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
   if(S.auditKind!=='all')list=list.filter(([id,e])=>e.kind===S.auditKind);
@@ -835,20 +878,7 @@ function renderAudit(){
     return '<tr><td class="mono small">'+esc(fmtTs(e.at))+'</td><td>'+esc(e.byName||'')+'</td><td><span class="chip">'+esc(t('kind.'+e.kind))+'</span></td><td>'+esc(t('log.'+e.action))+'</td><td class="muted small">'+esc((det+(ip?' · '+ip:'')).slice(0,140))+'</td><td><button class="btn ghost mini" data-adetail="'+esc(id)+'">'+esc(t('lg.details'))+'</button></td></tr>';
   }).join('')||emptyRow(6,'lg.none');
 }
-function renderSettings(){
-  $('deptList').innerHTML=Object.entries(S.depts).map(([d,v])=>'<div class="hit"><b>'+esc(v.zh)+'</b><span class="muted">'+esc(v.en)+'</span><span class="chip">'+esc(d)+'</span><span class="spacer"></span><button class="btn bad mini" data-ddel="'+esc(d)+'">'+esc(t('c.delete'))+'</button></div>').join('')||'<p class="muted">'+esc(t('c.noData'))+'</p>';
-  $('presetList').innerHTML=presetSorted().map(([id,p])=>{
-    const chips='<span class="chip">'+esc(t('sc.type.'+(p.type||'rehearsal')))+'</span>'
-      +(p.start?'<span class="chip mono">'+esc(p.start+(p.end?'–'+p.end:''))+'</span>':'')
-      +'<span class="chip">'+esc(p.departments==='all'?t('sc.allDpt'):Object.keys(p.departments||{}).map(deptShort).join('+'))+'</span>'
-      +(p.location?'<span class="chip">'+esc(p.location)+'</span>':'')
-      +'<span class="chip">'+esc(t('ev.psUse',{n:p.use||0}))+'</span>';
-    return '<div class="hit ps-row"><button class="ps-star'+(p.def?' on':'')+'" data-psdef="'+esc(id)+'" title="'+esc(t(p.def?'ev.psUnstar':'ev.psStar'))+'">'+(p.def?'★':'☆')+'</button><b>'+esc(p.name||'')+'</b><span class="chips">'+chips+'</span><span class="spacer"></span><button class="btn ghost mini" data-psedit="'+esc(id)+'">'+esc(t('c.edit'))+'</button><button class="btn bad mini" data-psdel="'+esc(id)+'">'+esc(t('c.delete'))+'</button></div>';
-  }).join('')||'<p class="muted">'+esc(t('ev.psNone'))+'</p>';
-  const hkDays=Object.values(S.days).filter(m=>m&&m.type==='hk').length;
-  $('hkCount').textContent=t('sc.hkCount',{n:hkDays});
-  const arch=Object.entries(S.events).filter(([id,e])=>e.archived).sort((a,b)=>evKey(b[1]).localeCompare(evKey(a[1])));
-  $('archList').innerHTML=arch.map(([id,e])=>'<div class="hit"><b>'+esc(e.title)+'</b><span class="chip mono">'+esc(e.date)+'</span><span class="spacer"></span><button class="btn ghost mini" data-restore="'+esc(id)+'">'+esc(t('sc.restore'))+'</button></div>').join('')||'<p class="muted">'+esc(t('sc.noneArchived'))+'</p>';
+function renderSystem(){
   const p=prof()||{};
   $('accBox').innerHTML='<div><span>'+esc(t('c.email'))+'</span><b>'+esc(me().email||'')+'</b></div><div><span>'+esc(t('se.uid'))+'</span><b>'+esc(me().uid)+'</b></div><div><span>'+esc(t('c.role'))+'</span><b>'+esc(t('role.'+role()))+'</b></div><div><span>'+esc(t('c.dept'))+'</span><b>'+esc(p.department?deptName(p.department):t('mb.noDept'))+'</b></div>';
 }
@@ -860,7 +890,7 @@ function renderProfile(){
 
 function bindUI(){
   if(bound)return;bound=true;
-  $('rail').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);log('system','view',b.dataset.tab,{tab:b.dataset.tab});closeRail();});
+  $('rail').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b||b.hidden)return;showTab(b.dataset.tab);log('system','view',b.dataset.tab,{tab:b.dataset.tab});closeRail();});
   $('menuBtn').onclick=()=>{const open=$('rail').classList.toggle('open');$('railScrim').classList.toggle('on',open);};
   $('railScrim').onclick=closeRail;
   $('calPrev').onclick=()=>{S.calM--;if(S.calM<0){S.calM=11;S.calY--;}renderSchedule();};
@@ -868,30 +898,8 @@ function bindUI(){
   $('calToday').onclick=()=>{const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth();S.sel=today();renderSchedule();};
   $('calGrid').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;S.sel=c.dataset.date;const d=new Date(S.sel+'T00:00:00');S.calY=d.getFullYear();S.calM=d.getMonth();renderSchedule();});
   $('btnAddEvent').onclick=()=>openEventModal(null);
-  $('daySave').onclick=async()=>{
-    const type=$('dayType').value,label=$('dayLabel').value.trim();
-    const path='settings/days/'+S.sel;
-    try{
-      if(type==='none')await R().child(path).remove();
-      else if(type==='hk'){
-        const h=HK[S.sel];const data={type:'hk'};
-        if(label)data.label=label;
-        if(h){data.zh=h.zh;data.en=h.en;data.auto=!label;}
-        await R().child(path).set(data);
-      }
-      else await R().child(path).set({type,label});
-      log('event','day-mark',S.sel,{type,label});
-      toast(t('c.saved'));
-    }catch(x){fail(x);}
-  };
-  $('dayHkRestore').onclick=async()=>{
-    const h=HK[S.sel];if(!h)return;
-    try{
-      await R().child('settings/days/'+S.sel).set({type:'hk',zh:h.zh,en:h.en,auto:true});
-      log('event','day-mark',S.sel,{type:'hk',restore:true});
-      toast(t('sc.dayHkRestored'));
-    }catch(x){fail(x);}
-  };
+  $('btnAddEvent2').onclick=()=>openEventModal(null);
+  $('dayManageBtn').onclick=()=>{S.daySel=S.sel;showTab('days');};
   $('dayList').addEventListener('click',e=>{
     const b=e.target.closest('button[data-act]');if(!b)return;
     const id=b.dataset.id,act=b.dataset.act;
@@ -900,6 +908,47 @@ function bindUI(){
     else if(act==='attend'){S.attEvent=id;S.attDept='all';S.attView='manage';syncAttView();showTab('attendance');}
     else if(act==='na'){S.naSel=id;showTab('na');}
   });
+  $('evSearch').addEventListener('input',()=>{S.evQ=$('evSearch').value.trim();renderEvents();});
+  $('evTypeF').onchange=()=>{S.evType=$('evTypeF').value;renderEvents();};
+  $('evDeptF').onchange=()=>{S.evDept=$('evDeptF').value;renderEvents();};
+  $('evStatusF').onchange=()=>{S.evStatus=$('evStatusF').value;renderEvents();};
+  $('eventsBody').addEventListener('click',e=>{
+    const ed=e.target.closest('button[data-eedit]'),ar=e.target.closest('button[data-earch]'),re=e.target.closest('button[data-erestore]');
+    if(ed)openEventModal(ed.dataset.eedit);
+    else if(ar)archiveEvent(ar.dataset.earch);
+    else if(re)restoreEvent(re.dataset.erestore);
+  });
+  $('dayDate').onchange=()=>{S.daySel=$('dayDate').value||today();renderDays();};
+  $('daySave').onclick=async()=>{
+    const type=$('dayType').value,label=$('dayLabel').value.trim();
+    const path='settings/days/'+S.daySel;
+    try{
+      if(type==='none')await R().child(path).remove();
+      else if(type==='hk'){
+        const h=HK[S.daySel];const data={type:'hk'};
+        if(label)data.label=label;
+        if(h){data.zh=h.zh;data.en=h.en;data.auto=!label;}
+        await R().child(path).set(data);
+      }
+      else await R().child(path).set({type,label});
+      log('event','day-mark',S.daySel,{type,label});
+      toast(t('c.saved'));
+    }catch(x){fail(x);}
+  };
+  $('dayHkRestore').onclick=async()=>{
+    const h=HK[S.daySel];if(!h)return;
+    try{
+      await R().child('settings/days/'+S.daySel).set({type:'hk',zh:h.zh,en:h.en,auto:true});
+      log('event','day-mark',S.daySel,{type:'hk',restore:true});
+      toast(t('sc.dayHkRestored'));
+    }catch(x){fail(x);}
+  };
+  $('marksList').addEventListener('click',e=>{
+    const ed=e.target.closest('button[data-medit]'),del=e.target.closest('button[data-mdel]');
+    if(ed){S.daySel=ed.dataset.medit;renderDays();}
+    else if(del){const d=del.dataset.mdel;R().child('settings/days/'+d).remove().then(()=>{log('event','day-mark',d,{type:'none'});toast(t('c.deleted'));}).catch(fail);}
+  });
+  $('btnHkSeed').onclick=()=>{seedHK(true).then(()=>{log('event','hk-seed','',{n:Object.keys(HK).length});toast(t('sc.dayHkRestored'));}).catch(fail);};
   $('evAll').onchange=()=>{$('evDepts').querySelectorAll('input').forEach(c=>{c.disabled=$('evAll').checked;});};
   $('evSave').onclick=saveEvent;
   $('evPreset').onchange=()=>{
@@ -913,7 +962,7 @@ function bindUI(){
     }
   };
   $('evPresetSave').onclick=()=>openPresetModal(null,true);
-  $('evPresetManage').onclick=()=>{closeModals();showTab('settings');const c=$('presetCard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});};
+  $('evPresetManage').onclick=()=>{closeModals();showTab('presets');};
   $('btnAddPreset').onclick=()=>openPresetModal(null,false);
   $('psAll').onchange=()=>{$('psDepts').querySelectorAll('input').forEach(c=>{c.disabled=$('psAll').checked;});};
   $('psSave').onclick=savePreset;
@@ -980,8 +1029,6 @@ function bindUI(){
     const id=b.dataset.ddel,d=S.depts[id];
     if(confirm(t('se.deptDelQ')))R().child('settings/departments/'+id).remove().then(()=>{log('dept','dept-remove',id,{zh:d&&d.zh,en:d&&d.en});toast(t('c.deleted'));}).catch(fail);
   });
-  $('btnHkSeed').onclick=()=>{seedHK(true).then(()=>{log('event','hk-seed','',{n:Object.keys(HK).length});toast(t('sc.dayHkRestored'));}).catch(fail);};
-  $('archList').addEventListener('click',e=>{const b=e.target.closest('button[data-restore]');if(b)restoreEvent(b.dataset.restore);});
   $('btnBackup').onclick=()=>{R().once('value').then(s=>{dl(new Blob([JSON.stringify(s.val(),null,2)],{type:'application/json'}),'drama-backup-'+today()+'.json');log('system','backup','',{ });toast(t('se.backupOk'));}).catch(fail);};
   document.addEventListener('click',e=>{
     const c=e.target.closest('[data-close]');
@@ -1002,7 +1049,7 @@ function bindUI(){
 
 setInterval(()=>{const el=$('clock');if(el)el.textContent=new Date().toLocaleTimeString('en-GB');},1000);
 Auth.start(()=>{
-  const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth();S.sel=today();
+  const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth();S.sel=today();S.daySel=today();
   bindUI();S.ready=true;collectEnv();attach();applyRoleUI();
 });
 })();
