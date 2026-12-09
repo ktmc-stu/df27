@@ -1,4 +1,4 @@
-/* js/app.js — Drama Portal v3.2: N/A kinds (absent / late / early) with expected times. */
+/* js/app.js — Drama Portal v3.3: Excel namelist import (preview + upsert), template & export. */
 (function(){
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,8 +18,17 @@ const HK={
 '2026-01-01':{zh:'元旦',en:'New Year\u2019s Day'},'2026-02-17':{zh:'農曆年初一',en:'Lunar New Year\u2019s Day'},'2026-02-18':{zh:'農曆年初二',en:'Second day of LNY'},'2026-02-19':{zh:'農曆年初三',en:'Third day of LNY'},'2026-04-03':{zh:'耶穌受難節',en:'Good Friday'},'2026-04-04':{zh:'耶穌受難節翌日',en:'Day after Good Friday'},'2026-04-06':{zh:'復活節星期一',en:'Easter Monday'},'2026-04-07':{zh:'清明節翌日（補假）',en:'Ching Ming in lieu'},'2026-05-01':{zh:'勞動節',en:'Labour Day'},'2026-05-25':{zh:'佛誕翌日',en:'Day after Buddha\u2019s Birthday'},'2026-06-19':{zh:'端午節',en:'Tuen Ng Festival'},'2026-07-01':{zh:'特區成立紀念日',en:'HKSAR Establishment Day'},'2026-09-26':{zh:'中秋節翌日',en:'Day after Mid-Autumn'},'2026-10-01':{zh:'國慶日',en:'National Day'},'2026-10-19':{zh:'重陽節翌日',en:'Day after Chung Yeung'},'2026-12-25':{zh:'聖誕節',en:'Christmas Day'},'2026-12-26':{zh:'聖誕節翌日',en:'Boxing Day'},
 '2027-01-01':{zh:'元旦',en:'New Year\u2019s Day'},'2027-02-06':{zh:'農曆年初一',en:'Lunar New Year\u2019s Day'},'2027-02-08':{zh:'農曆年初三',en:'Third day of LNY'},'2027-02-09':{zh:'農曆新年補假',en:'LNY in lieu'},'2027-03-26':{zh:'耶穌受難節',en:'Good Friday'},'2027-03-27':{zh:'耶穌受難節翌日',en:'Day after Good Friday'},'2027-03-29':{zh:'復活節星期一',en:'Easter Monday'},'2027-04-05':{zh:'清明節',en:'Ching Ming Festival'},'2027-05-01':{zh:'勞動節',en:'Labour Day'},'2027-05-13':{zh:'佛誕',en:'Buddha\u2019s Birthday'},'2027-06-09':{zh:'端午節',en:'Tuen Ng Festival'},'2027-07-01':{zh:'特區成立紀念日',en:'HKSAR Establishment Day'},'2027-09-16':{zh:'中秋節翌日',en:'Day after Mid-Autumn'},'2027-10-01':{zh:'國慶日',en:'National Day'},'2027-10-08':{zh:'重陽節',en:'Chung Yeung Festival'},'2027-12-25':{zh:'聖誕節',en:'Christmas Day'},'2027-12-27':{zh:'聖誕節翌日補假',en:'Boxing Day in lieu'}
 };
+const COLMAP={
+email:['email','emailaddress','googleemail','電郵','電子郵件','邮箱','电邮'],
+zhName:['chinesename','中文姓名','中文名'],
+enName:['englishname','英文姓名','英文名'],
+class:['class','班別','班級','班级'],
+classNo:['classno','classnumber','班號','班号','學號','学号'],
+department:['department','dept','組別','组别','部門','部门'],
+role:['role','角色','權限','权限']
+};
 const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',naFilter:'all',naSel:'',memQ:'',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
-let evEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,naKind='absent',rsKind='absent',wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
+let evEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,naKind='absent',rsKind='absent',impRows=[],wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
 const ENV={};
 
 const mq=window.matchMedia('(max-width:760px)');
@@ -138,6 +147,8 @@ function applyRoleUI(){
   $('naSubmitCard').hidden=r!=='member';
   $('btnAddEvent').hidden=r!=='admin';
   $('btnAddMember').hidden=r!=='admin';
+  $('btnImport').hidden=r!=='admin';
+  $('btnExportXlsx').hidden=r!=='admin';
   $('naFilterWrap').hidden=r==='member';
   $('attDeptWrap').hidden=r!=='admin';
   $('memFoot').hidden=r!=='admin';
@@ -537,6 +548,160 @@ async function deleteMember(key){
   }catch(x){fail(x);}
 }
 
+/* ---------- Excel namelist import / template / export ---------- */
+const normKey=s=>String(s||'').trim().toLowerCase().replace(/[\s_\-\.]/g,'');
+function parseRole(v){
+  const s=String(v||'').trim().toLowerCase();
+  if(!s)return 'member';
+  if(['admin','管理員','管理员'].indexOf(s)>=0)return 'admin';
+  if(['head','dept head','department head','組長','组长'].indexOf(s)>=0)return 'head';
+  if(['member','組員','组员','staff'].indexOf(s)>=0)return 'member';
+  return null;
+}
+function resolveDept(v){
+  const s=String(v||'').trim();if(!s)return '';
+  const low=s.toLowerCase();
+  const entries=Object.entries(S.depts);
+  for(let i=0;i<entries.length;i++){
+    const id=entries[i][0],d=entries[i][1];
+    if(id.toLowerCase()===low||String(d.en||'').toLowerCase()===low||String(d.zh||'')===s||String(d.short||'').toLowerCase()===low)return id;
+  }
+  return null;
+}
+function openImportModal(){
+  impRows=[];
+  $('impFile').value='';$('impErr').textContent='';
+  renderImport();
+  openModal('importModal');
+}
+function renderImport(){
+  const valid=impRows.filter(r=>r.status==='new'||r.status==='update');
+  const nNew=impRows.filter(r=>r.status==='new').length;
+  const nUpd=impRows.filter(r=>r.status==='update').length;
+  const nSkip=impRows.filter(r=>r.status==='skip').length;
+  const nErr=impRows.filter(r=>r.status==='error').length;
+  $('impSum').innerHTML=impRows.length
+    ?'<span class="ab">'+esc(t('mb.totalRows'))+' <i>'+impRows.length+'</i></span><span class="ab p">'+esc(t('mb.new'))+' <i>'+nNew+'</i></span><span class="ab e">'+esc(t('mb.update'))+' <i>'+nUpd+'</i></span><span class="ab">'+esc(t('mb.skip'))+' <i>'+nSkip+'</i></span><span class="ab a">'+esc(t('mb.error'))+' <i>'+nErr+'</i></span>'
+    :'';
+  $('impTableWrap').hidden=!impRows.length;
+  $('impHead').innerHTML='<tr><th>#</th><th>'+esc(t('c.status'))+'</th><th>'+esc(t('c.email'))+'</th><th>'+esc(t('c.name'))+'</th><th>'+esc(t('c.class'))+'</th><th>'+esc(t('c.dept'))+'</th><th>'+esc(t('c.role'))+'</th><th>'+esc(t('lg.details'))+'</th></tr>';
+  $('impBody').innerHTML=impRows.map(r=>{
+    const chip=r.status==='new'?'<span class="ust approved">'+esc(t('mb.new'))+'</span>'
+      :r.status==='update'?'<span class="ab e">'+esc(t('mb.update'))+'</span>'
+      :r.status==='skip'?'<span class="ab">'+esc(t('mb.skip'))+'</span>'
+      :'<span class="ust rejected">'+esc(t('mb.error'))+'</span>';
+    return '<tr><td class="mono small">'+r.row+'</td><td>'+chip+'</td><td class="mono small">'+esc(r.email||'—')+'</td>'
+      +'<td><b>'+esc(r.zhName||'')+'</b> <span class="muted">'+esc(r.enName||'')+'</span></td>'
+      +'<td class="mono">'+esc(r.class||'')+' '+esc(r.classNo||'')+'</td>'
+      +'<td><span class="chip">'+esc(r.department?deptName(r.department):(r.status==='error'?'—':t('mb.noDept')))+'</span></td>'
+      +'<td><span class="role'+(r.role==='member'?' staff':'')+'">'+esc(t('role.'+(r.role||'member')))+'</span></td>'
+      +'<td class="muted small">'+esc(r.reason||'')+'</td></tr>';
+  }).join('');
+  const b=$('btnImpCommit');
+  b.disabled=!valid.length;
+  b.textContent=t('mb.doImport',{n:valid.length});
+}
+function buildPreview(raw){
+  impRows=[];
+  const seen={};
+  raw.forEach((row,i)=>{
+    const rec={email:'',zhName:'',enName:'',class:'',classNo:'',department:'',role:''};
+    Object.keys(row).forEach(h=>{
+      const nk=normKey(h);
+      Object.keys(COLMAP).forEach(f=>{
+        if(COLMAP[f].indexOf(nk)>=0&&rec[f]==='')rec[f]=String(row[h]==null?'':row[h]).trim();
+      });
+    });
+    const email=rec.email.toLowerCase();
+    let status='new',reason='';
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){status='error';reason=t('mb.needEmail');}
+    else if(email===String(me().email||'').toLowerCase()){status='skip';reason=t('mb.noSelf');}
+    else{
+      const pr=parseRole(rec.role);
+      if(pr===null){status='error';reason=t('mb.badRole')+': '+rec.role;}
+      else{
+        rec.role=pr;
+        const dp=resolveDept(rec.department);
+        if(dp===null){status='error';reason=t('mb.badDept')+': '+rec.department;}
+        else{
+          rec.department=dp;rec.email=email;
+          const key=emailKey(email);
+          if(seen[key]!==undefined){impRows[seen[key]].status='skip';impRows[seen[key]].reason=t('mb.dupFile');}
+          seen[key]=impRows.length;
+          status=S.wl[key]?'update':'new';
+        }
+      }
+    }
+    impRows.push(Object.assign({},rec,{key:emailKey(email),status,reason,row:i+2}));
+  });
+  $('impErr').textContent=impRows.length?'':t('mb.noRows');
+  renderImport();
+}
+function handleImportFile(file){
+  if(!file)return;
+  if(typeof XLSX==='undefined'){toast(t('mb.xlsMissing'));return;}
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const raw=XLSX.utils.sheet_to_json(ws,{defval:'',raw:false});
+      buildPreview(raw);
+    }catch(x){impRows=[];renderImport();$('impErr').textContent=t('mb.parseFail')+': '+((x&&x.message)||x);}
+  };
+  reader.onerror=()=>{$('impErr').textContent=t('mb.parseFail');};
+  reader.readAsArrayBuffer(file);
+}
+async function commitImport(){
+  const valid=impRows.filter(r=>r.status==='new'||r.status==='update');
+  if(!valid.length)return;
+  const b=$('btnImpCommit');b.disabled=true;
+  const add=valid.filter(r=>r.status==='new').length,upd=valid.length-add;
+  try{
+    const wu={};
+    valid.forEach(r=>{
+      wu['whitelist/'+r.key]={email:r.email,zhName:r.zhName,enName:r.enName,class:r.class,classNo:r.classNo,department:r.department,role:r.role,addedBy:me().uid,addedAt:(S.wl[r.key]&&S.wl[r.key].addedAt)||Date.now()};
+    });
+    await R().update(wu);
+    const uu={};
+    valid.forEach(r=>{
+      const uid=uidByEmail(r.email);
+      if(uid){
+        ['email','zhName','enName','class','classNo','department','role'].forEach(f=>{uu['users/'+uid+'/'+f]=r[f];});
+        uu['users/'+uid+'/revoked']=false;
+      }
+    });
+    if(Object.keys(uu).length)await R().update(uu);
+    log('member','import','',{added:add,updated:upd,skipped:impRows.length-valid.length});
+    toast(t('mb.imported',{add:add,upd:upd}));
+    closeModals();
+  }catch(x){fail(x);b.disabled=false;}
+}
+function downloadTemplate(){
+  if(typeof XLSX==='undefined'){toast(t('mb.xlsMissing'));return;}
+  const aoa=[['Email','Chinese Name','English Name','Class','Class No','Department','Role'],
+    ['chan.tai.man@example.com','陳大文','Chan Tai Man','3A','15','Acting','member'],
+    ['lee.siu.ming@example.com','李小明','Lee Siu Ming','4B','8','Lighting','head'],
+    ['wong.mei.ling@example.com','黃美玲','Wong Mei Ling','2C','22','Costume','member']];
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:30},{wch:14},{wch:20},{wch:8},{wch:10},{wch:14},{wch:10}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Members');
+  XLSX.writeFile(wb,'drama-members-template.xlsx');
+  log('system','template','',{ });
+}
+function exportMembers(){
+  if(typeof XLSX==='undefined'){toast(t('mb.xlsMissing'));return;}
+  const rows=[['Email','Chinese Name','English Name','Class','Class No','Department','Role']];
+  Object.values(S.wl).sort(cmpUser).forEach(w=>rows.push([w.email||'',w.zhName||'',w.enName||'',w.class||'',w.classNo||'',w.department?deptName(w.department):'',w.role||'member']));
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:30},{wch:14},{wch:20},{wch:8},{wch:10},{wch:14},{wch:10}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Members');
+  XLSX.writeFile(wb,'drama-members-'+today()+'.xlsx');
+  log('system','export-members','',{n:rows.length-1});
+}
+
 function renderAudit(){
   let list=Object.entries(S.audit).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
   if(S.auditKind!=='all')list=list.filter(([id,e])=>e.kind===S.auditKind);
@@ -632,6 +797,11 @@ function bindUI(){
   $('rvConfirm').onclick=confirmReview;
   $('rsSave').onclick=saveResubmit;
   $('btnAddMember').onclick=()=>openMemberModal(null);
+  $('btnImport').onclick=openImportModal;
+  $('btnTemplate').onclick=downloadTemplate;
+  $('btnExportXlsx').onclick=exportMembers;
+  $('impFile').onchange=()=>{const f=$('impFile').files&&$('impFile').files[0];handleImportFile(f);};
+  $('btnImpCommit').onclick=commitImport;
   $('memSearch').addEventListener('input',()=>{S.memQ=$('memSearch').value.trim();renderMembers();});
   $('memBody').addEventListener('click',e=>{
     const ed=e.target.closest('button[data-medit]'),del=e.target.closest('button[data-mdel]');
@@ -667,6 +837,7 @@ function bindUI(){
   document.addEventListener('langchange',()=>{
     if(role()==='head')$('attHeadNote').textContent=t('at.headNote',{dept:deptName(prof().department)});
     if(S.ready)log('system','lang','',{lang:I18N.lang});
+    if($('importModal').classList.contains('on'))renderImport();
     refresh();
   });
   document.addEventListener('auth-ready',()=>{S.ready=true;collectEnv();attach();applyRoleUI();});
