@@ -1,4 +1,4 @@
-/* css/style.css — Drama Portal v3.5 · event presets + responsive hardening */
+/* css/style.css — Drama Portal v4 · grouped rail, separated management pages */
 :root{
   --sans:'Inter','Noto Sans TC',-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
   --disp:'Inter','Noto Sans TC',-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -11,7 +11,7 @@
   --wn:#8f6410;--wns:#fbf2dd;--wnl:#e8d6a8;
   --bd:#bf3a3a;--bds:#fbeaea;--bdl:#eec2c2;
   --sch:#fff3c4;--schl:#e8d6a8;
-  --r:12px;--rs:8px;--nav:52px;--rail:232px;
+  --r:12px;--rs:8px;--nav:52px;--rail:236px;
   --e:cubic-bezier(.25,.6,.3,1);
   --sh:0 1px 2px rgba(15,35,64,.06);--sh2:0 8px 26px rgba(15,35,64,.09);
 }
@@ -106,12 +106,14 @@ tbody tr:hover{background:var(--panel)}
 .mail{font:11.5px var(--mono);color:var(--muted);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .shell{display:flex;min-height:calc(100vh - var(--nav))}
-.rail{width:var(--rail);flex:none;background:var(--surface);border-right:1px solid var(--line);padding:14px 10px;position:sticky;top:var(--nav);height:calc(100vh - var(--nav));overflow:auto;display:flex;flex-direction:column;gap:2px}
-.rail button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:500;color:var(--muted)}
+.rail{width:var(--rail);flex:none;background:var(--surface);border-right:1px solid var(--line);padding:8px 10px 14px;position:sticky;top:var(--nav);height:calc(100vh - var(--nav));overflow:auto;display:flex;flex-direction:column;gap:2px}
+.rail .cat{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:14px 12px 4px}
+.rail .cat:first-child{padding-top:6px}
+.rail button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--muted)}
 .rail button svg{width:17px;height:17px;flex:none}
 .rail button:hover{background:var(--panel);color:var(--text)}
 .rail button.on{background:var(--acs);color:var(--acd)}
-.rail .rfoot{margin-top:auto;padding:10px 12px;font-size:11px;color:var(--faint)}
+.rail .rfoot{margin-top:auto;padding:12px 12px 0;font-size:11px;color:var(--faint)}
 .main{flex:1;width:100%;min-width:0;padding:22px clamp(12px,3vw,32px) 48px;max-width:1160px}
 .tabpanel{display:none}.tabpanel.on{display:grid;gap:16px;min-width:0}
 #railScrim{position:fixed;inset:0;top:var(--nav);background:rgba(15,35,64,.35);z-index:940;display:none}
@@ -148,8 +150,8 @@ tbody tr:hover{background:var(--panel)}
 
 .filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
 .filters .grow{flex:1 1 200px;min-width:160px}
-.filters select{width:auto;min-width:140px;max-width:100%}
-.filters .grow select{width:100%}
+.filters select{width:auto;min-width:130px;max-width:100%}
+.filters .grow select,.filters .grow input{width:100%}
 #naFilterWrap{flex:none}
 #naFilter{width:auto;min-width:132px;max-width:100%}
 .mem-tools{margin-bottom:12px}
@@ -198,7 +200,6 @@ tbody tr:hover{background:var(--panel)}
 .sw.school{background:var(--sch);border:1px solid var(--schl)}
 .sw.holiday{background:var(--bds);border:1px solid var(--bdl)}
 .sw.hk{background:var(--bds);border:1px solid var(--bd)}
-.day-edit{margin:8px 0 4px}
 .day-item{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px}
 .day-item:hover{border-color:var(--acl)}
 .day-item .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -258,7 +259,7 @@ body.auth-locked .shell,body.auth-locked .topbar .right,body.auth-locked #menuBt
 @media(max-width:860px){
   #menuBtn{display:inline-flex}
   .mail{display:none}
-  .rail{position:fixed;left:0;top:var(--nav);bottom:0;height:auto;z-index:950;transform:translateX(-105%);transition:transform .22s var(--e);box-shadow:0 10px 40px rgba(15,35,64,.2);width:250px}
+  .rail{position:fixed;left:0;top:var(--nav);bottom:0;height:auto;z-index:950;transform:translateX(-105%);transition:transform .22s var(--e);box-shadow:0 10px 40px rgba(15,35,64,.2);width:260px}
   .rail.open{transform:none}
   .main{padding:16px 12px 40px}
   .card{padding:16px}
