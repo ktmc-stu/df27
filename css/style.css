@@ -1,4 +1,4 @@
-/* css/style.css — Drama Portal v3.2 · Inter + Noto Sans TC, Sunday-first calendar, N/A kinds */
+/* css/style.css — Drama Portal v3.3 · Inter + Noto Sans TC, Sunday-first calendar, N/A kinds, Excel import */
 :root{
   --sans:'Inter','Noto Sans TC',-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
   --disp:'Inter','Noto Sans TC',-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -59,6 +59,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--ac);box-shadow:0 0 0 
 input::placeholder,textarea::placeholder{color:var(--faint)}
 input:disabled,select:disabled{background:var(--panel);color:var(--muted)}
 input[type=checkbox]{width:17px;height:17px;min-height:0;padding:0;accent-color:var(--ac);flex:none;cursor:pointer}
+input[type=file]{padding:8px 12px;font-size:13px;background:var(--panel);border-style:dashed;cursor:pointer}
+input[type=file]::file-selector-button{font:500 12.5px var(--sans);color:var(--ink2);background:var(--raise);border:1px solid var(--line2);border-radius:6px;padding:6px 13px;margin-right:12px;cursor:pointer;transition:.15s}
+input[type=file]::file-selector-button:hover{background:var(--acs);border-color:var(--ac);color:var(--acd)}
 label{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:5px}
 
 table{width:100%;border-collapse:collapse;background:var(--surface)}
@@ -67,6 +70,7 @@ th{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercas
 tr:last-child td{border-bottom:0}
 tbody tr:hover{background:var(--panel)}
 .scroll{overflow:auto;border-radius:var(--rs);border:1px solid var(--line)}
+.imp-scroll{max-height:320px}
 
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px}
