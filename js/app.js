@@ -1,4 +1,4 @@
-/* js/app.js — Drama Portal: Schedule (calendar) · Attendance · N/A submissions · Members · Settings */
+/* js/app.js — Drama Portal v3: Sunday-first calendar + day marks + HK holidays, test accounts, full audit env. */
 (function(){
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,66 +12,117 @@ const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>ymd(new Date());
 const STATS=['present','late','absent','excused'];
-const TABS={schedule:['admin','head','member'],attendance:['admin','head','member'],na:['admin','head','member'],members:['admin','head'],settings:['admin'],profile:['head','member']};
-const DEFAULT_DEPTS={acting:{zh:'演員',en:'Acting'},backstage:{zh:'後台',en:'Backstage'},lighting:{zh:'燈光',en:'Lighting'},sound:{zh:'音響',en:'Sound'},props:{zh:'道具',en:'Props'},costume:{zh:'服裝',en:'Costume'},makeup:{zh:'化妝',en:'Makeup'},publicity:{zh:'宣傳',en:'Publicity'}};
-const S={users:{},wl:{},events:{},att:{},na:{},depts:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',naFilter:'all',naSel:'',memQ:'',ready:false};
-let evEdit=null,mbEdit=null,rvId=null,rvAction='approved',wlRef=null,toastTimer=null,attached=false,bound=false;
+const TABS={schedule:['admin','head','member'],attendance:['admin','head','member'],na:['admin','head','member'],members:['admin','head'],audit:['admin'],settings:['admin'],profile:['head','member']};
+const DEFAULT_DEPTS={acting:{zh:'演員',en:'Acting',short:'ACT'},backstage:{zh:'後台',en:'Backstage',short:'BS'},lighting:{zh:'燈光',en:'Lighting',short:'LGT'},sound:{zh:'音響',en:'Sound',short:'SND'},props:{zh:'道具',en:'Props',short:'PRP'},costume:{zh:'服裝',en:'Costume',short:'CST'},makeup:{zh:'化妝',en:'Makeup',short:'MKU'},publicity:{zh:'宣傳',en:'Publicity',short:'PUB'}};
+const HK={
+'2026-01-01':{zh:'元旦',en:'New Year\u2019s Day'},'2026-02-17':{zh:'農曆年初一',en:'Lunar New Year\u2019s Day'},'2026-02-18':{zh:'農曆年初二',en:'Second day of LNY'},'2026-02-19':{zh:'農曆年初三',en:'Third day of LNY'},'2026-04-03':{zh:'耶穌受難節',en:'Good Friday'},'2026-04-04':{zh:'耶穌受難節翌日',en:'Day after Good Friday'},'2026-04-06':{zh:'復活節星期一',en:'Easter Monday'},'2026-04-07':{zh:'清明節翌日（補假）',en:'Ching Ming in lieu'},'2026-05-01':{zh:'勞動節',en:'Labour Day'},'2026-05-25':{zh:'佛誕翌日',en:'Day after Buddha\u2019s Birthday'},'2026-06-19':{zh:'端午節',en:'Tuen Ng Festival'},'2026-07-01':{zh:'特區成立紀念日',en:'HKSAR Establishment Day'},'2026-09-26':{zh:'中秋節翌日',en:'Day after Mid-Autumn'},'2026-10-01':{zh:'國慶日',en:'National Day'},'2026-10-19':{zh:'重陽節翌日',en:'Day after Chung Yeung'},'2026-12-25':{zh:'聖誕節',en:'Christmas Day'},'2026-12-26':{zh:'聖誕節翌日',en:'Boxing Day'},
+'2027-01-01':{zh:'元旦',en:'New Year\u2019s Day'},'2027-02-06':{zh:'農曆年初一',en:'Lunar New Year\u2019s Day'},'2027-02-08':{zh:'農曆年初三',en:'Third day of LNY'},'2027-02-09':{zh:'農曆新年補假',en:'LNY in lieu'},'2027-03-26':{zh:'耶穌受難節',en:'Good Friday'},'2027-03-27':{zh:'耶穌受難節翌日',en:'Day after Good Friday'},'2027-03-29':{zh:'復活節星期一',en:'Easter Monday'},'2027-04-05':{zh:'清明節',en:'Ching Ming Festival'},'2027-05-01':{zh:'勞動節',en:'Labour Day'},'2027-05-13':{zh:'佛誕',en:'Buddha\u2019s Birthday'},'2027-06-09':{zh:'端午節',en:'Tuen Ng Festival'},'2027-07-01':{zh:'特區成立紀念日',en:'HKSAR Establishment Day'},'2027-09-16':{zh:'中秋節翌日',en:'Day after Mid-Autumn'},'2027-10-01':{zh:'國慶日',en:'National Day'},'2027-10-08':{zh:'重陽節',en:'Chung Yeung Festival'},'2027-12-25':{zh:'聖誕節',en:'Christmas Day'},'2027-12-27':{zh:'聖誕節翌日補假',en:'Boxing Day in lieu'}
+};
+const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',naFilter:'all',naSel:'',memQ:'',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
+let evEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
+const ENV={};
 
-/* ---------- helpers ---------- */
+const mq=window.matchMedia('(max-width:760px)');
+S.compact=mq.matches;
+const onMq=()=>{S.compact=mq.matches;if(S.tab==='schedule')renderSchedule();};
+if(mq.addEventListener)mq.addEventListener('change',onMq);else if(mq.addListener)mq.addListener(onMq);
+
+function collectEnv(){
+  const n=navigator;
+  ENV.ua=n.userAgent||'';ENV.platform=n.platform||'';ENV.lang=n.language||'';ENV.langs=(n.languages||[]).join(',');
+  try{ENV.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){ENV.tz='';}
+  ENV.screen=screen.width+'x'+screen.height;ENV.viewport=innerWidth+'x'+innerHeight;ENV.dpr=devicePixelRatio||1;ENV.depth=screen.colorDepth||'';
+  ENV.touch=n.maxTouchPoints||0;ENV.cores=n.hardwareConcurrency||'';ENV.mem=n.deviceMemory||'';
+  ENV.scheme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+  ENV.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'reduce':'no-preference';
+  ENV.online=n.onLine;ENV.referrer=document.referrer||'';ENV.cookies=n.cookieEnabled;
+  ENV.conn=(n.connection&&n.connection.effectiveType)||'';
+  fetch('https://ipwho.is/').then(r=>r.json()).then(j=>{
+    if(j&&j.ip){ENV.ip=j.ip;ENV.geo=[j.city,j.country].filter(Boolean).join(', ');pushIp();}
+  }).catch(()=>fetch('https://api.ipify.org?format=json').then(r=>r.json()).then(j=>{ENV.ip=j.ip;pushIp();}).catch(()=>{}));
+}
+function pushIp(){try{if(ENV.ip&&me())R().child('users/'+me().uid+'/lastIp').set(ENV.ip).catch(()=>{});}catch(e){}}
+
 function toast(m){const el=$('toast');el.textContent=m;el.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('on'),2600);}
-function fail(x){const m=String((x&&x.message)||x);toast(/permission/i.test(m)?t('c.denied'):t('c.fail')+': '+m);}
+function fail(x){const m=String((x&&x.message)||x);toast(/permission/i.test(m)?t('c.denied'):t('c.fail')+': '+m);log('system','denied','',{error:m});}
 function fmtD(s){return new Date(s+'T00:00:00').toLocaleDateString(LOC(),{month:'short',day:'numeric',weekday:'short'});}
 function fmtFull(s){return new Date(s+'T00:00:00').toLocaleDateString(LOC(),{year:'numeric',month:'long',day:'numeric',weekday:'long'});}
 function fmtTs(ts){if(!ts)return'—';const d=new Date(ts);return d.toLocaleDateString(LOC(),{month:'short',day:'numeric'})+' '+pad(d.getHours())+':'+pad(d.getMinutes());}
 function nameU(u){return u?([u.zhName,u.enName].filter(Boolean).join(' ')||u.email||'—'):'—';}
 function nameOf(uid){return S.users[uid]?nameU(S.users[uid]):uid;}
 function deptName(id){const d=S.depts[id];return d?(I18N.lang==='zh'?d.zh:d.en):(id||t('pf.notSet'));}
+function deptShort(id){const d=S.depts[id];if(!d)return id||'?';return d.short||String(d.en||id).replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase()||id;}
 function targets(ev,dept){return !!ev&&(ev.departments==='all'||!!(ev.departments&&dept&&ev.departments[dept]));}
-function evDeptsText(ev){return ev.departments==='all'?t('sc.allDepts'):Object.keys(ev.departments||{}).map(deptName).join(I18N.lang==='zh'?'、':', ');}
+function evDeptShort(ev){if(ev.departments==='all')return t('sc.allDpt');const ks=Object.keys(ev.departments||{});return ks.slice(0,2).map(deptShort).join('+')+(ks.length>2?'+'+(ks.length-2):'');}
+function evTime(ev){return ev.start?(ev.start+(ev.end?'–'+ev.end:'')):'';}
 function evKey(ev){return (ev&&ev.date||'')+'T'+(ev&&ev.start||'00:00');}
 function evLabel(ev){return ev.date+' · '+(ev.start?ev.start+' ':'')+ev.title;}
-function sortedEvents(desc){return Object.entries(S.events).sort((a,b)=>desc?evKey(b[1]).localeCompare(evKey(a[1])):evKey(a[1]).localeCompare(evKey(b[1])));}
+function activeEvents(){return Object.entries(S.events).filter(([id,e])=>!e.archived);}
+function sortedEvents(desc){return activeEvents().sort((a,b)=>desc?evKey(b[1]).localeCompare(evKey(a[1])):evKey(a[1]).localeCompare(evKey(b[1])));}
 function cmpUser(a,b){const di=Object.keys(S.depts);const x=di.indexOf(a[1].department),y=di.indexOf(b[1].department);if(x!==y)return x-y;const c=String(a[1].class||'').localeCompare(String(b[1].class||''));if(c)return c;return(parseInt(a[1].classNo,10)||0)-(parseInt(b[1].classNo,10)||0);}
 const emailKey=e=>String(e||'').toLowerCase().trim().replace(/\./g,',');
 function uidByEmail(email){return Object.keys(S.users).find(uid=>String(S.users[uid].email||'').toLowerCase()===String(email||'').toLowerCase());}
-function myNA(eid){return Object.values(S.na).find(n=>n.uid===me().uid&&n.eventId===eid&&n.status!=='rejected');}
+function myNA(eid){return Object.values(S.na).find(n=>n.uid===me().uid&&n.eventId===eid&&(n.status==='pending'||n.status==='approved'));}
 function naApprovedFor(eid,uid){return Object.values(S.na).some(n=>n.uid===uid&&n.eventId===eid&&n.status==='approved');}
+function canReview(n){const u=S.users[n.uid];return role()==='admin'||(role()==='head'&&u&&u.department===prof().department);}
+function dayMarkName(m){if(!m)return'';return m.label||(I18N.lang==='zh'?m.zh:m.en)||'';}
+function log(kind,action,target,d){try{R().child('audit').push({at:Date.now(),by:me().uid,byName:nameU(prof()),kind,action,target:target||'',d:d||{},env:Object.assign({},ENV)}).catch(()=>{});}catch(e){}}
+function nlog(nid,action,d){try{R().child('naLog/'+nid).push({at:Date.now(),by:me().uid,byName:nameU(prof()),action,d:d||{},env:Object.assign({},ENV)}).catch(()=>{});}catch(e){}}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 function openModal(id){$(id).classList.add('on');}
 function closeModals(){document.querySelectorAll('.scrim').forEach(s=>s.classList.remove('on'));}
+function closeRail(){$('rail').classList.remove('open');$('railScrim').classList.remove('on');}
 function emptyRow(cols,key){return '<tr><td colspan="'+cols+'" class="muted" style="text-align:center;padding:26px">'+esc(t(key))+'</td></tr>';}
 function sumHtml(cnt,total){return '<span class="ab">'+esc(t('c.total'))+' <i>'+total+'</i></span><span class="ab p">'+esc(t('c.present'))+' <i>'+cnt.present+'</i></span><span class="ab l">'+esc(t('c.late'))+' <i>'+cnt.late+'</i></span><span class="ab a">'+esc(t('c.absent'))+' <i>'+cnt.absent+'</i></span><span class="ab e">'+esc(t('c.excused'))+' <i>'+cnt.excused+'</i></span><span class="ab">'+esc(t('c.unmarked'))+' <i>'+cnt.unmarked+'</i></span>';}
 function countStatus(list,get){const cnt={present:0,late:0,absent:0,excused:0,unmarked:0};list.forEach(x=>{const s=get(x);cnt[s&&cnt[s]!==undefined?s:'unmarked']++;});return cnt;}
 function statusPill(s){return s?'<span class="ust '+esc(s)+'">'+esc(t('c.'+s))+'</span>':'<span class="ab">'+esc(t('c.unmarked'))+'</span>';}
 
-/* ---------- data listeners ---------- */
 function attach(){
   if(attached)return;attached=true;
   R().child('settings/departments').on('value',s=>{
     if(!s.exists()&&role()==='admin'){R().child('settings/departments').set(DEFAULT_DEPTS).catch(()=>{});return;}
     S.depts=s.val()||{};refresh();
   },()=>{});
+  R().child('settings/days').on('value',s=>{S.days=s.val()||{};refresh();},()=>{});
   R().child('users').on('value',s=>{S.users=s.val()||{};refresh();},()=>{});
   R().child('events').on('value',s=>{S.events=s.val()||{};refresh();},()=>{});
   R().child('attendance').on('value',s=>{S.att=s.val()||{};refresh();},()=>{});
   R().child('na').on('value',s=>{S.na=s.val()||{};refresh();},()=>{});
+  R().child('naLog').on('value',s=>{S.naLog=s.val()||{};refresh();},()=>{});
 }
 function detach(){
   if(!attached)return;attached=false;
-  ['settings/departments','users','events','attendance','na'].forEach(p=>{try{R().child(p).off();}catch(e){}});
+  ['settings/departments','settings/days','users','events','attendance','na','naLog'].forEach(p=>{try{R().child(p).off();}catch(e){}});
   if(wlRef){try{wlRef.off();}catch(e){}wlRef=null;}
-  S.ready=false;
+  if(auditRef){try{auditRef.off();}catch(e){}auditRef=null;}
+  S.ready=false;S.hkSeeded=false;
 }
-function syncWl(){
-  if(role()==='admin'&&!wlRef){wlRef=R().child('whitelist');wlRef.on('value',s=>{S.wl=s.val()||{};refresh();},()=>{});}
-  else if(role()!=='admin'&&wlRef){try{wlRef.off();}catch(e){}wlRef=null;S.wl={};}
+async function seedHK(force){
+  const snap=await R().child('settings/days').once('value');
+  const days=snap.val()||{};
+  const upd={};
+  Object.entries(HK).forEach(([d,v])=>{
+    const cur=days[d];
+    if(!cur||cur.auto||force)upd['settings/days/'+d]={type:'hk',zh:v.zh,en:v.en,auto:true};
+  });
+  upd['settings/hkAuto']=Date.now();
+  await R().update(upd);
+}
+function syncAdmin(){
+  if(role()==='admin'){
+    if(!wlRef){wlRef=R().child('whitelist');wlRef.on('value',s=>{S.wl=s.val()||{};refresh();},()=>{});}
+    if(!auditRef){auditRef=R().child('audit').limitToLast(500);auditRef.on('value',s=>{S.audit=s.val()||{};refresh();},()=>{});}
+    if(!S.hkSeeded){S.hkSeeded=true;seedHK(false).catch(()=>{});}
+  }else{
+    if(wlRef){try{wlRef.off();}catch(e){}wlRef=null;S.wl={};}
+    if(auditRef){try{auditRef.off();}catch(e){}auditRef=null;S.audit={};}
+  }
 }
 
-/* ---------- tabs & role UI ---------- */
-function showTab(name){S.tab=name;document.querySelectorAll('.tabnav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));document.querySelectorAll('.tabpanel').forEach(p=>p.classList.toggle('on',p.id==='tab-'+name));refresh();}
+function showTab(name){S.tab=name;document.querySelectorAll('.rail button[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));document.querySelectorAll('.tabpanel').forEach(p=>p.classList.toggle('on',p.id==='tab-'+name));refresh();}
 function applyRoleUI(){
   const r=role();
-  document.querySelectorAll('.tabnav button').forEach(b=>{b.hidden=TABS[b.dataset.tab].indexOf(r)<0;});
+  document.querySelectorAll('.rail button[data-tab]').forEach(b=>{b.hidden=TABS[b.dataset.tab].indexOf(r)<0;});
   $('attManage').hidden=r==='member';
   $('attMy').hidden=r!=='member';
   $('naSubmitCard').hidden=r!=='member';
@@ -81,10 +132,11 @@ function applyRoleUI(){
   $('attDeptWrap').hidden=r!=='admin';
   $('memFoot').hidden=r!=='admin';
   $('attHeadNote').hidden=r!=='head';
+  $('dayEdit').hidden=r!=='admin';
   if(r==='head')$('attHeadNote').textContent=t('at.headNote',{dept:deptName(prof().department)});
   S.naFilter=r==='admin'?'pending':'all';$('naFilter').value=S.naFilter;
   if(TABS[S.tab].indexOf(r)<0)S.tab='schedule';
-  syncWl();
+  syncAdmin();
   showTab(S.tab);
 }
 function refresh(){
@@ -93,37 +145,47 @@ function refresh(){
   else if(S.tab==='attendance')renderAttendance();
   else if(S.tab==='na')renderNA();
   else if(S.tab==='members')renderMembers();
+  else if(S.tab==='audit')renderAudit();
   else if(S.tab==='settings')renderSettings();
   else if(S.tab==='profile')renderProfile();
 }
 
-/* ---------- schedule (calendar) ---------- */
 function renderSchedule(){
   $('calTitle').textContent=new Date(S.calY,S.calM,1).toLocaleDateString(LOC(),{year:'numeric',month:'long'});
-  const byDate={};Object.entries(S.events).forEach(([id,ev])=>{(byDate[ev.date]=byDate[ev.date]||[]).push([id,ev]);});
+  const byDate={};activeEvents().forEach(([id,ev])=>{(byDate[ev.date]=byDate[ev.date]||[]).push([id,ev]);});
   Object.keys(byDate).forEach(k=>byDate[k].sort((a,b)=>String(a[1].start||'').localeCompare(String(b[1].start||''))));
   const dows=t('sc.dow').split(',');
-  let html=dows.map(d=>'<div class="dow">'+esc(d)+'</div>').join('');
-  const offset=(new Date(S.calY,S.calM,1).getDay()+6)%7,td=today();
+  let html=dows.map((d,i)=>'<div class="dow'+(i===0?' sun':'')+'">'+esc(d)+'</div>').join('');
+  const offset=new Date(S.calY,S.calM,1).getDay(),td=today();
   for(let i=0;i<42;i++){
-    const d=new Date(S.calY,S.calM,i-offset+1),key=ymd(d),evs=byDate[key]||[];
-    const cls='cell'+(d.getMonth()!==S.calM?' out':'')+(key===td?' today':'')+(key===S.sel?' sel':'');
-    html+='<div class="'+cls+'" data-date="'+key+'"><span class="d">'+d.getDate()+'</span>'
-      +evs.slice(0,3).map(([id,ev])=>'<span class="ev '+esc(ev.type||'rehearsal')+'" title="'+esc(ev.title)+'">'+esc((ev.start?ev.start+' ':'')+ev.title)+'</span>').join('')
-      +(evs.length>3?'<span class="more">+'+(evs.length-3)+'</span>':'')+'</div>';
+    const d=new Date(S.calY,S.calM,i-offset+1),key=ymd(d),evs=byDate[key]||[],mk=S.days[key];
+    let cls='cell'+(d.getMonth()!==S.calM?' out':'')+(d.getDay()===0?' sun':'')+(key===td?' today':'')+(key===S.sel?' sel':'')+(mk?' d-'+mk.type:'');
+    let inner='<span class="d">'+d.getDate()+'</span>';
+    if(S.compact){
+      if(evs.length)inner+='<span class="dots">'+evs.slice(0,4).map(([id,ev])=>'<i class="'+esc(ev.type||'rehearsal')+'"></i>').join('')+'</span>'+(evs.length>4?'<span class="more">+'+(evs.length-4)+'</span>':'');
+    }else{
+      inner+=evs.slice(0,2).map(([id,ev])=>'<div class="ev2 '+esc(ev.type||'rehearsal')+'"><b>'+esc(ev.title)+'</b><span>'+esc(evDeptShort(ev))+'</span>'+(evTime(ev)?'<span class="mono">'+esc(evTime(ev))+'</span>':'')+(ev.location?'<span>'+esc(ev.location)+'</span>':'')+'</div>').join('');
+      if(evs.length>2)inner+='<span class="more">'+esc(t('sc.more',{n:evs.length-2}))+'</span>';
+    }
+    html+='<div class="'+cls+'" data-date="'+key+'">'+inner+'</div>';
   }
   $('calGrid').innerHTML=html;
   $('dayTitle').textContent=fmtFull(S.sel);
+  const mk=S.days[S.sel];
+  const chip=$('dayMarkChip');
+  if(mk){chip.hidden=false;chip.textContent=(mk.type==='hk'?t('sc.legendHk'):mk.type==='school'?t('sc.legendSchool'):t('sc.legendHoliday'))+(dayMarkName(mk)?' · '+dayMarkName(mk):'');}
+  else chip.hidden=true;
+  if(role()==='admin'){$('dayType').value=mk?mk.type:'none';$('dayLabel').value=mk?(mk.label||''):'';}
   const list=(byDate[S.sel]||[]);
   $('dayList').innerHTML=list.map(([id,ev])=>{
     const r=role(),mine=targets(ev,prof().department);
     let acts='';
-    if(r==='admin')acts+='<button class="btn ghost mini" data-act="edit" data-id="'+id+'">'+esc(t('c.edit'))+'</button><button class="btn bad mini" data-act="del" data-id="'+id+'">'+esc(t('c.delete'))+'</button>';
+    if(r==='admin')acts+='<button class="btn ghost mini" data-act="edit" data-id="'+id+'">'+esc(t('c.edit'))+'</button><button class="btn warn mini" data-act="arch" data-id="'+id+'">'+esc(t('sc.archive'))+'</button>';
     if(r==='admin'||(r==='head'&&mine))acts+='<button class="btn mini" data-act="attend" data-id="'+id+'">'+esc(t('sc.attend'))+'</button>';
     if(r==='member'&&mine&&ev.date>=today()&&!myNA(id))acts+='<button class="btn ghost mini" data-act="na" data-id="'+id+'">'+esc(t('sc.requestNA'))+'</button>';
     return '<div class="day-item"><div class="top"><b>'+esc(ev.title)+'</b><span class="chip">'+esc(t('sc.type.'+(ev.type||'rehearsal')))+'</span>'
-      +(ev.start?'<span class="mono muted small">'+esc(ev.start)+(ev.end?'–'+esc(ev.end):'')+'</span>':'')+'</div>'
-      +'<div class="meta">'+(ev.location?'<span class="chip">'+esc(ev.location)+'</span>':'')+'<span class="chip">'+esc(evDeptsText(ev))+'</span></div>'
+      +(evTime(ev)?'<span class="mono muted small">'+esc(evTime(ev))+'</span>':'')+'</div>'
+      +'<div class="meta"><span class="chip">'+esc(evDeptShort(ev))+'</span>'+(ev.location?'<span class="chip">'+esc(ev.location)+'</span>':'')+'</div>'
       +(ev.notes?'<p class="muted" style="margin-top:8px">'+esc(ev.notes)+'</p>':'')
       +(acts?'<div class="acts">'+acts+'</div>':'')+'</div>';
   }).join('')||'<p class="muted" style="padding:10px 0">'+esc(t('sc.none'))+'</p>';
@@ -149,20 +211,23 @@ async function saveEvent(){
   const old=evEdit?S.events[evEdit]:null;
   const data={title,date,start:$('evStart').value||'',end:$('evEnd').value||'',type:$('evType').value,location:$('evLoc').value.trim(),departments,notes:$('evNotes').value.trim(),createdBy:me().uid,createdAt:(old&&old.createdAt)||Date.now()};
   try{
-    if(evEdit)await R().child('events/'+evEdit).update(data);else await R().child('events').push(data);
+    if(evEdit){await R().child('events/'+evEdit).update(data);log('event','event-edit',evEdit,{title,date});}
+    else{const ref=await R().child('events').push(data);log('event','event-add',ref.key,{title,date});}
     toast(t('c.saved'));closeModals();S.sel=date;refresh();
   }catch(x){fail(x);}
 }
-async function deleteEvent(id){
-  if(!confirm(t('sc.delQ')))return;
-  const upd={};upd['events/'+id]=null;upd['attendance/'+id]=null;
-  Object.entries(S.na).forEach(([nid,n])=>{if(n.eventId===id)upd['na/'+nid]=null;});
-  try{await R().update(upd);toast(t('c.deleted'));}catch(x){fail(x);}
+async function archiveEvent(id){
+  const ev=S.events[id];if(!ev)return;
+  if(!confirm(t('sc.archiveQ')))return;
+  try{await R().child('events/'+id).update({archived:true});log('event','event-archive',id,{title:ev.title,date:ev.date});toast(t('c.saved'));}catch(x){fail(x);}
+}
+async function restoreEvent(id){
+  const ev=S.events[id];if(!ev)return;
+  try{await R().child('events/'+id).update({archived:false});log('event','event-restore',id,{title:ev.title,date:ev.date});toast(t('c.saved'));}catch(x){fail(x);}
 }
 
-/* ---------- attendance ---------- */
 function pickEvent(){
-  if(S.attEvent&&S.events[S.attEvent])return;
+  if(S.attEvent&&S.events[S.attEvent]&&!S.events[S.attEvent].archived)return;
   let list=sortedEvents(false);
   if(role()==='head')list=list.filter(([id,e])=>targets(e,prof().department));
   const td=today();
@@ -172,7 +237,7 @@ function pickEvent(){
 function attRoster(){
   const ev=S.events[S.attEvent];if(!ev)return[];
   const dept=role()==='head'?prof().department:S.attDept;
-  return Object.entries(S.users).filter(([uid,u])=>u.role!=='admin'&&targets(ev,u.department)&&(dept==='all'||u.department===dept)).sort(cmpUser);
+  return Object.entries(S.users).filter(([uid,u])=>u.role!=='admin'&&!u.revoked&&targets(ev,u.department)&&(dept==='all'||u.department===dept)).sort(cmpUser);
 }
 function renderAttendance(){
   if(role()==='member'){renderMyAttendance();return;}
@@ -207,7 +272,8 @@ function renderMyAttendance(){
   $('attMyBody').innerHTML=list.map(x=>'<tr><td class="mono">'+esc(x.ev?fmtD(x.ev.date):'—')+'</td><td>'+(x.ev?'<b>'+esc(x.ev.title)+'</b>'+(x.ev.start?' <span class="mono muted small">'+esc(x.ev.start)+'</span>':''):esc(t('na.eventDeleted')))+'</td><td>'+statusPill(x.a.status)+'</td><td class="muted small">'+esc(x.a.byName||'')+' · '+esc(fmtTs(x.a.at))+'</td></tr>').join('')||emptyRow(4,'c.noData');
 }
 function mark(uid,st){
-  R().child('attendance/'+S.attEvent+'/'+uid).set({status:st,by:me().uid,byName:nameU(prof()),at:Date.now()}).then(()=>toast(t('at.ok'))).catch(fail);
+  R().child('attendance/'+S.attEvent+'/'+uid).set({status:st,by:me().uid,byName:nameU(prof()),at:Date.now()})
+    .then(()=>{log('attendance','mark',S.attEvent,{name:nameOf(uid),status:st});toast(t('at.ok'));}).catch(fail);
 }
 function bulk(st,onlyUnmarked){
   const rows=attRoster(),marks=S.att[S.attEvent]||{};
@@ -215,7 +281,7 @@ function bulk(st,onlyUnmarked){
   if(!hit.length){toast(t('c.noData'));return;}
   if(!confirm(t(st==='present'?'at.allQ':'at.absQ',{n:hit.length})))return;
   const upd={};hit.forEach(([uid])=>{upd[uid]={status:st,by:me().uid,byName:nameU(prof()),at:Date.now()};});
-  R().child('attendance/'+S.attEvent).update(upd).then(()=>toast(t('c.updated'))).catch(fail);
+  R().child('attendance/'+S.attEvent).update(upd).then(()=>{log('attendance','bulk-mark',S.attEvent,{status:st,n:hit.length});toast(t('c.updated'));}).catch(fail);
 }
 function exportCsv(){
   const ev=S.events[S.attEvent];if(!ev)return;
@@ -224,9 +290,9 @@ function exportCsv(){
     rows.push([u.class||'',u.classNo||'',u.zhName||'',u.enName||'',deptName(u.department),a.status?t('c.'+a.status):t('c.unmarked'),a.byName||'',a.at?fmtTs(a.at):'']);});
   const csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
   dl(new Blob([csv],{type:'text/csv;charset=utf-8'}),'attendance_'+ev.date+'.csv');
+  log('system','export',S.attEvent,{event:ev.title});
 }
 
-/* ---------- N/A submissions ---------- */
 function renderNA(){
   const r=role();
   $('naListTitle').textContent=t(r==='member'?'na.myTitle':r==='head'?'na.deptTitle':'na.allTitle');
@@ -240,21 +306,26 @@ function renderNA(){
   else if(r==='head')list=list.filter(([id,n])=>{const u=S.users[n.uid];return u&&u.department===prof().department;});
   if(r!=='member'&&S.naFilter!=='all')list=list.filter(([id,n])=>n.status===S.naFilter);
   list.sort((a,b)=>(b[1].at||0)-(a[1].at||0));
-  const cols=r==='member'?['na.event','c.reason','c.status','c.submittedAt','c.actions']:['c.member','na.event','c.reason','c.status','c.submittedAt','c.reviewedBy'].concat(r==='admin'?['c.actions']:[]);
+  const cols=r==='member'?['na.event','c.reason','c.status','c.submittedAt','c.actions']:['c.member','na.event','c.reason','c.status','c.submittedAt','c.reviewedBy'].concat(r==='admin'||r==='head'?['c.actions']:[]);
   $('naHead').innerHTML='<tr>'+cols.map(k=>'<th>'+esc(t(k))+'</th>').join('')+'</tr>';
   $('naBody').innerHTML=list.map(([id,n])=>{
-    const ev=S.events[n.eventId],u=S.users[n.uid];
+    const ev=S.events[n.eventId],u=S.users[n.uid],canR=canReview(n);
     const evCell=ev?'<b>'+esc(ev.title)+'</b><div class="muted small mono">'+esc(ev.date)+(ev.start?' '+esc(ev.start):'')+'</div>':esc(t('na.eventDeleted'));
-    const stCell=statusPill(n.status);
     let acts='';
-    if(r==='member'&&n.status==='pending')acts='<button class="btn bad mini" data-act="withdraw" data-id="'+esc(id)+'">'+esc(t('c.withdraw'))+'</button>';
-    if(r==='admin'){
-      if(n.status==='pending')acts='<button class="btn ok mini" data-act="approve" data-id="'+esc(id)+'">'+esc(t('c.approve'))+'</button> <button class="btn bad mini" data-act="reject" data-id="'+esc(id)+'">'+esc(t('c.reject'))+'</button> ';
-      acts+='<button class="btn ghost mini" data-act="del" data-id="'+esc(id)+'">'+esc(t('c.delete'))+'</button>';
+    if(r==='member'){
+      if(n.status==='pending'||n.status==='approved')acts+='<button class="btn bad mini" data-act="withdraw" data-id="'+esc(id)+'">'+esc(t('c.withdraw'))+'</button> ';
+      if(n.status==='rejected')acts+='<button class="btn mini" data-act="resubmit" data-id="'+esc(id)+'">'+esc(t('na.resubmit'))+'</button> ';
     }
-    if(r==='member')return '<tr><td>'+evCell+'</td><td>'+esc(n.reason||'')+'</td><td>'+stCell+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td>'+acts+'</td></tr>';
+    if(canR){
+      if(n.status==='pending')acts+='<button class="btn ok mini" data-act="approve" data-id="'+esc(id)+'">'+esc(t('c.approve'))+'</button> <button class="btn bad mini" data-act="reject" data-id="'+esc(id)+'">'+esc(t('c.reject'))+'</button> ';
+      else if(n.status==='approved')acts+='<button class="btn bad mini" data-act="reject" data-id="'+esc(id)+'">'+esc(t('c.reject'))+'</button> <button class="btn warn mini" data-act="reopen" data-id="'+esc(id)+'">'+esc(t('na.reopen'))+'</button> ';
+      else if(n.status==='rejected')acts+='<button class="btn ok mini" data-act="approve" data-id="'+esc(id)+'">'+esc(t('c.approve'))+'</button> <button class="btn warn mini" data-act="reopen" data-id="'+esc(id)+'">'+esc(t('na.reopen'))+'</button> ';
+      else if(n.status==='withdrawn')acts+='<button class="btn warn mini" data-act="reopen" data-id="'+esc(id)+'">'+esc(t('na.reopen'))+'</button> ';
+    }
+    acts+='<button class="btn ghost mini" data-act="hist" data-id="'+esc(id)+'">'+esc(t('na.history'))+'</button>';
+    if(r==='member')return '<tr><td>'+evCell+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td>'+acts+'</td></tr>';
     const rev=n.reviewedByName?esc(n.reviewedByName)+' · '+esc(fmtTs(n.reviewedAt))+(n.reviewNote?'<div class="muted small">'+esc(n.reviewNote)+'</div>':''):'—';
-    return '<tr><td><b>'+esc(nameOf(n.uid))+'</b>'+(u?'<div class="muted small mono">'+esc(u.class||'')+' '+esc(u.classNo||'')+'</div>':'')+'</td><td>'+evCell+'</td><td>'+esc(n.reason||'')+'</td><td>'+stCell+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td class="muted small">'+rev+'</td>'+(r==='admin'?'<td>'+acts+'</td>':'')+'</tr>';
+    return '<tr><td><b>'+esc(nameOf(n.uid))+'</b>'+(u?'<div class="muted small mono">'+esc(u.class||'')+' '+esc(u.classNo||'')+'</div>':'')+'</td><td>'+evCell+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td class="muted small">'+rev+'</td>'+((r==='admin'||r==='head')?'<td>'+acts+'</td>':'')+'</tr>';
   }).join('')||emptyRow(cols.length,'na.none');
 }
 async function submitNA(){
@@ -263,8 +334,51 @@ async function submitNA(){
   if(!reason){toast(t('na.needReason'));return;}
   if(myNA(eid)){toast(t('na.dup'));return;}
   try{
-    await R().child('na').push({uid:me().uid,eventId:eid,reason,status:'pending',at:Date.now()});
+    const ref=await R().child('na').push({uid:me().uid,eventId:eid,reason,status:'pending',at:Date.now()});
+    nlog(ref.key,'submit',{reason});
     $('naReason').value='';S.naSel='';toast(t('na.submitted'));
+  }catch(x){fail(x);}
+}
+function openResubmit(id){
+  const n=S.na[id];if(!n)return;
+  rsId=id;
+  const ev=S.events[n.eventId];
+  $('rsInfo').innerHTML='<div><span>'+esc(t('na.event'))+'</span><b>'+(ev?esc(evLabel(ev)):esc(t('na.eventDeleted')))+'</b></div><div><span>'+esc(t('na.oldReason'))+'</span><b>'+esc(n.reason||'')+'</b></div>';
+  $('rsReason').value=n.reason||'';
+  openModal('rsModal');
+}
+async function saveResubmit(){
+  const n=S.na[rsId];if(!n){closeModals();return;}
+  const reason=$('rsReason').value.trim();
+  if(!reason){toast(t('na.needReason'));return;}
+  try{
+    await R().child('na/'+rsId).update({reason,status:'pending',updatedAt:Date.now(),reviewedBy:null,reviewedByName:null,reviewedAt:null,reviewNote:null});
+    nlog(rsId,'resubmit',{oldReason:n.reason||'',newReason:reason});
+    toast(t('na.submitted'));closeModals();
+  }catch(x){fail(x);}
+}
+async function naSideEffect(id,n,newStatus){
+  const cur=(S.att[n.eventId]||{})[n.uid];
+  try{
+    if(newStatus==='approved'){
+      if(!cur||cur.status==='absent'||(cur.status==='excused'&&!cur.naId)){
+        await R().child('attendance/'+n.eventId+'/'+n.uid).set({status:'excused',by:me().uid,byName:nameU(prof()),at:Date.now(),naId:id});
+        nlog(id,'auto-excuse',{});
+      }
+    }else if(cur&&cur.status==='excused'&&cur.naId===id){
+      await R().child('attendance/'+n.eventId+'/'+n.uid).remove();
+      nlog(id,'auto-unexcuse',{});
+    }
+  }catch(x){fail(x);}
+}
+async function withdrawNA(id){
+  const n=S.na[id];if(!n)return;
+  if(!confirm(t('na.withdrawQ')+'\n'+t('na.withdrawHint')))return;
+  try{
+    await R().child('na/'+id).update({status:'withdrawn',updatedAt:Date.now()});
+    nlog(id,'withdraw',{});
+    await naSideEffect(id,n,'withdrawn');
+    toast(t('na.withdrawn'));
   }catch(x){fail(x);}
 }
 function openReview(id,action){
@@ -276,27 +390,43 @@ function openReview(id,action){
     +'<div><span>'+esc(t('c.reason'))+'</span><b>'+esc(n.reason||'')+'</b></div>'
     +'<div><span>'+esc(t('c.submittedAt'))+'</span><b>'+esc(fmtTs(n.at))+'</b></div>';
   $('rvNote').value='';
-  const b=$('rvConfirm');b.textContent=t(action==='approved'?'c.approve':'c.reject');b.className='btn'+(action==='approved'?'':' bad solid');
+  const b=$('rvConfirm');
+  b.textContent=t(action==='approved'?'c.approve':action==='rejected'?'c.reject':'na.reopen');
+  b.className='btn'+(action==='rejected'?' bad solid':action==='pending'?' warn':'');
   openModal('reviewModal');
 }
 async function confirmReview(){
   const n=S.na[rvId];if(!n){closeModals();return;}
+  const note=$('rvNote').value.trim();
   const upd={},base='na/'+rvId+'/';
-  upd[base+'status']=rvAction;upd[base+'reviewedBy']=me().uid;upd[base+'reviewedByName']=nameU(prof());upd[base+'reviewedAt']=Date.now();upd[base+'reviewNote']=$('rvNote').value.trim();
-  if(rvAction==='approved'){
-    const cur=(S.att[n.eventId]||{})[n.uid];
-    if(!cur||cur.status==='absent'||cur.status==='excused')upd['attendance/'+n.eventId+'/'+n.uid]={status:'excused',by:me().uid,byName:nameU(prof()),at:Date.now(),note:'N/A'};
-  }
-  try{await R().update(upd);toast(t('na.done'));closeModals();}catch(x){fail(x);}
+  upd[base+'status']=rvAction;upd[base+'reviewedBy']=me().uid;upd[base+'reviewedByName']=nameU(prof());upd[base+'reviewedAt']=Date.now();upd[base+'reviewNote']=note;
+  try{
+    await R().update(upd);
+    nlog(rvId,rvAction==='approved'?'approve':rvAction==='rejected'?'reject':'reopen',{note});
+    await naSideEffect(rvId,n,rvAction);
+    toast(t('na.done'));closeModals();
+  }catch(x){fail(x);}
+}
+function openHistory(id){
+  const entries=Object.values(S.naLog[id]||{}).sort((a,b)=>(a.at||0)-(b.at||0));
+  $('histBody').innerHTML=entries.map(e=>{
+    let extra='';
+    if(e.d){
+      if(e.d.reason)extra=esc(e.d.reason);
+      else if(e.d.oldReason!==undefined&&e.d.newReason!==undefined)extra=esc(e.d.oldReason)+' → '+esc(e.d.newReason);
+      else if(e.d.note)extra=esc(e.d.note);
+    }
+    return '<div class="ti"><span class="tm">'+esc(fmtTs(e.at))+'</span><span class="tb"><b>'+esc(e.byName||'')+'</b> '+esc(t('log.'+e.action))+(extra?'<div class="td">'+extra+'</div>':'')+'</span></div>';
+  }).join('')||'<p class="muted">'+esc(t('na.noHistory'))+'</p>';
+  openModal('histModal');
 }
 
-/* ---------- members ---------- */
 function renderMembers(){
   const r=role();
   $('memTitle').textContent=t(r==='admin'?'tab.members':'mb.headTitle');
   let list;
   if(r==='admin')list=Object.entries(S.wl).map(([k,w])=>[k,w]);
-  else list=Object.entries(S.users).filter(([uid,u])=>u.department===prof().department).map(([uid,u])=>[emailKey(u.email),u]);
+  else list=Object.entries(S.users).filter(([uid,u])=>u.department===prof().department&&!u.revoked).map(([uid,u])=>[emailKey(u.email),u]);
   const q=S.memQ.toLowerCase();
   if(q)list=list.filter(([k,w])=>[w.zhName,w.enName,w.email,w.class,w.classNo,deptName(w.department)].join(' ').toLowerCase().indexOf(q)>=0);
   list.sort(cmpUser);
@@ -305,8 +435,8 @@ function renderMembers(){
   $('memHead').innerHTML='<tr>'+cols.map(k=>'<th>'+esc(t(k))+'</th>').join('')+'</tr>';
   $('memBody').innerHTML=list.map(([k,w])=>{
     const uid=uidByEmail(w.email),u=uid?S.users[uid]:null,self=String(w.email||'').toLowerCase()===String(me().email||'').toLowerCase();
-    const st=u?'<span class="pill"><span class="dot on"></span>'+esc(t('mb.activated'))+'</span><div class="muted small">'+esc(t('mb.lastLogin'))+': '+esc(fmtTs(u.lastLogin))+'</div>':'<span class="pill off"><span class="dot"></span>'+esc(t('mb.notYet'))+'</span>';
-    const acts=r==='admin'?'<button class="btn ghost mini" data-medit="'+esc(k)+'"'+(self?' disabled':'')+'>'+esc(t('c.edit'))+'</button> <button class="btn bad mini" data-mdel="'+esc(k)+'"'+(self?' disabled':'')+'>'+esc(t('c.delete'))+'</button>':'';
+    const st=u?'<span class="pill"><span class="dot on"></span>'+esc(t('mb.activated'))+'</span><div class="muted small">'+esc(t('mb.lastLogin'))+': '+esc(fmtTs(u.lastLogin))+(u.lastIp?' · IP '+esc(u.lastIp):'')+'</div>':'<span class="pill off"><span class="dot"></span>'+esc(t('mb.notYet'))+'</span>';
+    const acts=r==='admin'?'<button class="btn ghost mini" data-medit="'+esc(k)+'">'+esc(t('c.edit'))+'</button> <button class="btn bad mini" data-mdel="'+esc(k)+'"'+(self?' disabled':'')+'>'+esc(t('c.delete'))+'</button>':'';
     return '<tr><td><b>'+esc(w.zhName||'')+'</b> <span class="muted">'+esc(w.enName||'')+'</span>'+(self?' <span class="chip">'+esc(t('c.you'))+'</span>':'')+'</td>'
     +'<td class="mono">'+esc(w.class||'')+' '+esc(w.classNo||'')+'</td>'
     +'<td><span class="chip">'+esc(w.department?deptName(w.department):t('mb.noDept'))+'</span></td>'
@@ -316,28 +446,52 @@ function renderMembers(){
 }
 function openMemberModal(key){
   const w=key?S.wl[key]:null;
-  if(w&&String(w.email||'').toLowerCase()===String(me().email||'').toLowerCase()){toast(t('mb.noSelf'));return;}
+  mbSelf=!!w&&String(w.email||'').toLowerCase()===String(me().email||'').toLowerCase();
   mbEdit=key;
   $('mbModalTitle').textContent=t(w?'mb.edit':'mb.add');
+  $('mbSelfHint').hidden=!mbSelf;
   $('mbEmail').value=w?(w.email||''):'';$('mbEmail').disabled=!!w;
   $('mbZh').value=w?(w.zhName||''):'';$('mbEn').value=w?(w.enName||''):'';
   $('mbClass').value=w?(w.class||''):'';$('mbNo').value=w?(w.classNo||''):'';
   $('mbDept').innerHTML='<option value="">'+esc(t('mb.noDept'))+'</option>'+Object.entries(S.depts).map(([d,v])=>'<option value="'+esc(d)+'">'+esc(I18N.lang==='zh'?v.zh:v.en)+'</option>').join('');
   $('mbDept').value=w?(w.department||''):'';
   $('mbRole').value=w?(w.role||'member'):'member';
+  $('mbRole').disabled=mbSelf;
+  $('mbTest').checked=false;$('mbPass').value='';$('mbTestWrap').hidden=true;
   $('mbErr').textContent='';openModal('memberModal');
+}
+async function ensureTestAccount(email,pass){
+  let app2;
+  try{app2=firebase.app('test-acct');}catch(e){app2=firebase.initializeApp(Auth.cfg,'test-acct');}
+  const a2=app2.auth();
+  try{
+    await a2.createUserWithEmailAndPassword(email,pass);
+    await a2.signOut().catch(()=>{});
+    return 'created';
+  }catch(x){
+    if(x&&x.code==='auth/email-already-in-use'){await a2.signOut().catch(()=>{});return 'exists';}
+    throw x;
+  }
 }
 async function saveMember(){
   const email=$('mbEmail').value.trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$('mbErr').textContent=t('mb.needEmail');return;}
   const key=emailKey(email);
   if(!mbEdit&&S.wl[key]){$('mbErr').textContent=t('mb.dup');return;}
+  const wantTest=$('mbTest').checked,pass=$('mbPass').value;
+  if(wantTest&&pass.length<6){$('mbErr').textContent=t('mb.testNeedPass');return;}
   const old=mbEdit?S.wl[mbEdit]:null;
   const data={email,zhName:$('mbZh').value.trim(),enName:$('mbEn').value.trim(),class:$('mbClass').value.trim(),classNo:$('mbNo').value.trim(),department:$('mbDept').value,role:$('mbRole').value,addedBy:me().uid,addedAt:(old&&old.addedAt)||Date.now()};
   try{
+    if(wantTest){
+      const r=await ensureTestAccount(email,pass);
+      if(r==='created'){log('member','test-create',key,{email});toast(t('mb.testCreated'));}
+      else toast(t('mb.testExists'));
+    }
     await R().child('whitelist/'+key).update(data);
     const uid=uidByEmail(email);
-    if(uid)await R().child('users/'+uid).update({email:data.email,zhName:data.zhName,enName:data.enName,class:data.class,classNo:data.classNo,department:data.department,role:data.role});
+    if(uid)await R().child('users/'+uid).update({email:data.email,zhName:data.zhName,enName:data.enName,class:data.class,classNo:data.classNo,department:data.department,role:data.role,revoked:false});
+    log('member',mbEdit?'member-edit':'member-add',key,{email,role:data.role,department:data.department});
     toast(t('c.saved'));closeModals();
   }catch(x){fail(x);}
 }
@@ -345,14 +499,33 @@ async function deleteMember(key){
   const w=S.wl[key];if(!w)return;
   if(String(w.email||'').toLowerCase()===String(me().email||'').toLowerCase()){toast(t('mb.noSelf'));return;}
   if(!confirm(t('mb.delQ')))return;
-  const upd={};upd['whitelist/'+key]=null;
-  const uid=uidByEmail(w.email);if(uid)upd['users/'+uid]=null;
-  try{await R().update(upd);toast(t('c.deleted'));}catch(x){fail(x);}
+  const uid=uidByEmail(w.email);
+  try{
+    if(uid)await R().child('users/'+uid).update({revoked:true});
+    await R().child('whitelist/'+key).remove();
+    log('member','member-remove',key,{email:w.email,uid:uid||'',zhName:w.zhName,enName:w.enName,role:w.role,department:w.department});
+    toast(t('c.deleted'));
+  }catch(x){fail(x);}
 }
 
-/* ---------- settings & profile ---------- */
+function renderAudit(){
+  let list=Object.entries(S.audit).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+  if(S.auditKind!=='all')list=list.filter(([id,e])=>e.kind===S.auditKind);
+  const q=S.auditQ.toLowerCase();
+  if(q)list=list.filter(([id,e])=>[e.byName,e.action,e.kind,JSON.stringify(e.d||{}),JSON.stringify(e.env||{})].join(' ').toLowerCase().indexOf(q)>=0);
+  $('auditHead').innerHTML='<tr><th>'+esc(t('lg.time'))+'</th><th>'+esc(t('lg.actor'))+'</th><th>'+esc(t('lg.kind'))+'</th><th>'+esc(t('lg.action'))+'</th><th>'+esc(t('lg.details'))+'</th><th></th></tr>';
+  $('auditBody').innerHTML=list.map(([id,e])=>{
+    const det=Object.entries(e.d||{}).map(([k,v])=>k+': '+(typeof v==='object'?JSON.stringify(v):v)).join(' · ');
+    const ip=e.env&&e.env.ip?('IP '+e.env.ip):'';
+    return '<tr><td class="mono small">'+esc(fmtTs(e.at))+'</td><td>'+esc(e.byName||'')+'</td><td><span class="chip">'+esc(t('kind.'+e.kind))+'</span></td><td>'+esc(t('log.'+e.action))+'</td><td class="muted small">'+esc((det+(ip?' · '+ip:'')).slice(0,140))+'</td><td><button class="btn ghost mini" data-adetail="'+esc(id)+'">'+esc(t('lg.details'))+'</button></td></tr>';
+  }).join('')||emptyRow(6,'lg.none');
+}
 function renderSettings(){
   $('deptList').innerHTML=Object.entries(S.depts).map(([d,v])=>'<div class="hit"><b>'+esc(v.zh)+'</b><span class="muted">'+esc(v.en)+'</span><span class="chip">'+esc(d)+'</span><span class="spacer"></span><button class="btn bad mini" data-ddel="'+esc(d)+'">'+esc(t('c.delete'))+'</button></div>').join('')||'<p class="muted">'+esc(t('c.noData'))+'</p>';
+  const hkDays=Object.values(S.days).filter(m=>m&&m.type==='hk').length;
+  $('hkCount').textContent=t('sc.hkCount',{n:hkDays});
+  const arch=Object.entries(S.events).filter(([id,e])=>e.archived).sort((a,b)=>evKey(b[1]).localeCompare(evKey(a[1])));
+  $('archList').innerHTML=arch.map(([id,e])=>'<div class="hit"><b>'+esc(e.title)+'</b><span class="chip mono">'+esc(e.date)+'</span><span class="spacer"></span><button class="btn ghost mini" data-restore="'+esc(id)+'">'+esc(t('sc.restore'))+'</button></div>').join('')||'<p class="muted">'+esc(t('sc.noneArchived'))+'</p>';
   const p=prof()||{};
   $('accBox').innerHTML='<div><span>'+esc(t('c.email'))+'</span><b>'+esc(me().email||'')+'</b></div><div><span>'+esc(t('se.uid'))+'</span><b>'+esc(me().uid)+'</b></div><div><span>'+esc(t('c.role'))+'</span><b>'+esc(t('role.'+role()))+'</b></div><div><span>'+esc(t('c.dept'))+'</span><b>'+esc(p.department?deptName(p.department):t('mb.noDept'))+'</b></div>';
 }
@@ -362,20 +535,31 @@ function renderProfile(){
   $('profBox').innerHTML=row('c.zh',u.zhName)+row('c.en',u.enName)+row('c.class',u.class)+row('c.no',u.classNo)+row('c.email',u.email)+row('c.dept',u.department?deptName(u.department):'')+row('c.role',t('role.'+(u.role||'member')));
 }
 
-/* ---------- UI binding ---------- */
 function bindUI(){
   if(bound)return;bound=true;
-  $('tabnav').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)showTab(b.dataset.tab);});
+  $('rail').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;showTab(b.dataset.tab);log('system','view',b.dataset.tab,{tab:b.dataset.tab});closeRail();});
+  $('menuBtn').onclick=()=>{const open=$('rail').classList.toggle('open');$('railScrim').classList.toggle('on',open);};
+  $('railScrim').onclick=closeRail;
   $('calPrev').onclick=()=>{S.calM--;if(S.calM<0){S.calM=11;S.calY--;}renderSchedule();};
   $('calNext').onclick=()=>{S.calM++;if(S.calM>11){S.calM=0;S.calY++;}renderSchedule();};
   $('calToday').onclick=()=>{const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth();S.sel=today();renderSchedule();};
   $('calGrid').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;S.sel=c.dataset.date;const d=new Date(S.sel+'T00:00:00');S.calY=d.getFullYear();S.calM=d.getMonth();renderSchedule();});
   $('btnAddEvent').onclick=()=>openEventModal(null);
+  $('daySave').onclick=async()=>{
+    const type=$('dayType').value,label=$('dayLabel').value.trim();
+    const path='settings/days/'+S.sel;
+    try{
+      if(type==='none')await R().child(path).remove();
+      else await R().child(path).set({type,label});
+      log('event','day-mark',S.sel,{type,label});
+      toast(t('c.saved'));
+    }catch(x){fail(x);}
+  };
   $('dayList').addEventListener('click',e=>{
     const b=e.target.closest('button[data-act]');if(!b)return;
     const id=b.dataset.id,act=b.dataset.act;
     if(act==='edit')openEventModal(id);
-    else if(act==='del')deleteEvent(id);
+    else if(act==='arch')archiveEvent(id);
     else if(act==='attend'){S.attEvent=id;S.attDept='all';showTab('attendance');}
     else if(act==='na'){S.naSel=id;showTab('na');}
   });
@@ -393,46 +577,61 @@ function bindUI(){
   $('naBody').addEventListener('click',e=>{
     const b=e.target.closest('button[data-act]');if(!b)return;
     const id=b.dataset.id,act=b.dataset.act;
-    if(act==='withdraw'){if(confirm(t('na.withdrawQ')))R().child('na/'+id).remove().then(()=>toast(t('na.withdrawn'))).catch(fail);}
+    if(act==='withdraw')withdrawNA(id);
+    else if(act==='resubmit')openResubmit(id);
     else if(act==='approve')openReview(id,'approved');
     else if(act==='reject')openReview(id,'rejected');
-    else if(act==='del'){if(confirm(t('na.delQ')))R().child('na/'+id).remove().then(()=>toast(t('c.deleted'))).catch(fail);}
+    else if(act==='reopen')openReview(id,'pending');
+    else if(act==='hist')openHistory(id);
   });
   $('rvConfirm').onclick=confirmReview;
+  $('rsSave').onclick=saveResubmit;
   $('btnAddMember').onclick=()=>openMemberModal(null);
   $('memSearch').addEventListener('input',()=>{S.memQ=$('memSearch').value.trim();renderMembers();});
   $('memBody').addEventListener('click',e=>{
     const ed=e.target.closest('button[data-medit]'),del=e.target.closest('button[data-mdel]');
     if(ed)openMemberModal(ed.dataset.medit);else if(del)deleteMember(del.dataset.mdel);
   });
+  $('mbTest').onchange=()=>{$('mbTestWrap').hidden=!$('mbTest').checked;};
   $('mbSave').onclick=saveMember;
+  $('auditKind').onchange=()=>{S.auditKind=$('auditKind').value;renderAudit();};
+  $('auditSearch').addEventListener('input',()=>{S.auditQ=$('auditSearch').value.trim();renderAudit();});
+  $('auditBody').addEventListener('click',e=>{
+    const b=e.target.closest('button[data-adetail]');if(!b)return;
+    const entry=S.audit[b.dataset.adetail];if(!entry)return;
+    $('auditDetail').textContent=JSON.stringify(entry,null,2);
+    openModal('auditModal');
+  });
   $('btnAddDept').onclick=async()=>{
     const zh=$('deptZh').value.trim(),en=$('deptEn').value.trim();
     if(!zh||!en){toast(t('se.deptNeed'));return;}
-    try{await R().child('settings/departments').push({zh,en});$('deptZh').value='';$('deptEn').value='';toast(t('c.saved'));}catch(x){fail(x);}
+    try{const ref=await R().child('settings/departments').push({zh,en});log('dept','dept-add',ref.key,{zh,en});$('deptZh').value='';$('deptEn').value='';toast(t('c.saved'));}catch(x){fail(x);}
   };
   $('deptList').addEventListener('click',e=>{
     const b=e.target.closest('button[data-ddel]');if(!b)return;
-    if(confirm(t('se.deptDelQ')))R().child('settings/departments/'+b.dataset.ddel).remove().then(()=>toast(t('c.deleted'))).catch(fail);
+    const id=b.dataset.ddel,d=S.depts[id];
+    if(confirm(t('se.deptDelQ')))R().child('settings/departments/'+id).remove().then(()=>{log('dept','dept-remove',id,{zh:d&&d.zh,en:d&&d.en});toast(t('c.deleted'));}).catch(fail);
   });
-  $('btnBackup').onclick=()=>{R().once('value').then(s=>{dl(new Blob([JSON.stringify(s.val(),null,2)],{type:'application/json'}),'drama-backup-'+today()+'.json');toast(t('se.backupOk'));}).catch(fail);};
+  $('btnHkSeed').onclick=()=>{seedHK(true).then(()=>{log('event','hk-seed','',{n:Object.keys(HK).length});toast(t('c.saved'));}).catch(fail);};
+  $('archList').addEventListener('click',e=>{const b=e.target.closest('button[data-restore]');if(b)restoreEvent(b.dataset.restore);});
+  $('btnBackup').onclick=()=>{R().once('value').then(s=>{dl(new Blob([JSON.stringify(s.val(),null,2)],{type:'application/json'}),'drama-backup-'+today()+'.json');log('system','backup','',{ });toast(t('se.backupOk'));}).catch(fail);};
   document.addEventListener('click',e=>{
     if(e.target.closest('[data-close]')){closeModals();return;}
     if(e.target.classList&&e.target.classList.contains('scrim'))closeModals();
   });
   document.addEventListener('langchange',()=>{
     if(role()==='head')$('attHeadNote').textContent=t('at.headNote',{dept:deptName(prof().department)});
+    if(S.ready)log('system','lang','',{lang:I18N.lang});
     refresh();
   });
-  document.addEventListener('auth-ready',()=>{S.ready=true;attach();applyRoleUI();});
+  document.addEventListener('auth-ready',()=>{S.ready=true;collectEnv();attach();applyRoleUI();});
   document.addEventListener('auth-profile',()=>{applyRoleUI();});
-  document.addEventListener('auth-signed-out',()=>{detach();closeModals();});
+  document.addEventListener('auth-signed-out',()=>{detach();closeModals();closeRail();});
 }
 
-/* ---------- boot ---------- */
 setInterval(()=>{const el=$('clock');if(el)el.textContent=new Date().toLocaleTimeString('en-GB');},1000);
 Auth.start(()=>{
   const n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth();S.sel=today();
-  bindUI();S.ready=true;attach();applyRoleUI();
+  bindUI();S.ready=true;collectEnv();attach();applyRoleUI();
 });
 })();
