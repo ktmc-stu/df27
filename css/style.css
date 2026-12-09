@@ -1,4 +1,4 @@
-/* css/style.css — Drama Portal v3.4 · unified member rights + responsive hardening */
+/* css/style.css — Drama Portal v3.5 · event presets + responsive hardening */
 :root{
   --sans:'Inter','Noto Sans TC',-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
   --disp:'Inter','Noto Sans TC',-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -157,6 +157,13 @@ tbody tr:hover{background:var(--panel)}
 .check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);cursor:pointer;margin:0}
 .check span{font-weight:400}
 
+.preset-bar{background:var(--panel);border:1px solid var(--line);border-radius:var(--rs);padding:12px 14px;margin:14px 0}
+.preset-bar label{margin-bottom:6px}
+.ps-star{font-size:15px;line-height:1;padding:5px 9px;border-radius:6px;border:1px solid var(--line2);background:var(--surface);color:var(--faint);flex:none;transition:.15s}
+.ps-star:hover{border-color:var(--wnl);color:var(--wn)}
+.ps-star.on{color:var(--wn);border-color:var(--wnl);background:var(--wns)}
+.ps-row .chips{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+
 .cal-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .cal-title{font:600 17px var(--disp)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -268,5 +275,6 @@ body.auth-locked .shell,body.auth-locked .topbar .right,body.auth-locked #menuBt
   .cell{min-height:52px}
   .topbar{padding:0 10px;gap:8px}
   .mem-tools input{max-width:none}
+  .preset-bar .row .btn{flex:1 1 auto}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
