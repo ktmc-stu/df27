@@ -1,6 +1,4 @@
-/* js/auth.js — Google sign-in gate for the Drama Portal (follows name-label's auth.js pattern).
-   Whitelist: drama/whitelist/{email with '.' → ','}. Roles: admin / head / member.
-   Only emails pre-added by an admin can enter; profile + role sync from the whitelist on every login. */
+/* js/auth.js — Google + email/password test-account gate. Whitelist-driven roles. */
 (function(){
 const CFG=window.DRAMA_CFG||{};
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
@@ -13,6 +11,7 @@ const gate=document.createElement('div');gate.id='gate';
 function mount(){if(!gate.parentNode)document.body.appendChild(gate);}
 if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount);
 const emailKey=e=>String(e||'').toLowerCase().trim().replace(/\./g,',');
+const nm=p=>[p.zhName,p.enName].filter(Boolean).join(' ')||p.email||'';
 function screen(html){
   mount();
   gate.innerHTML='<div class="gc"><div class="top"><button class="lang-toggle" type="button" id="gLang">'+esc(t('c.lang'))+'</button></div>'+html+'</div>';
@@ -37,8 +36,32 @@ function showSignin(msg){
   state='signin';
   screen('<div class="mk">'+MARK+'</div><h2>'+esc(t('app.name'))+'</h2><p class="sub">'+esc(t('au.signInSub'))+'</p>'
   +'<button class="gbtn" id="gB" type="button">'+G+'<span>'+esc(t('au.google'))+'</span></button>'
-  +'<p class="err">'+esc(msg||'')+'</p><div class="foot">'+esc(t('au.notice'))+'</div>');
+  +'<p class="err">'+esc(msg||'')+'</p>'
+  +'<div class="links"><button class="link" id="gTest" type="button">'+esc(t('au.test'))+'</button></div>'
+  +'<div class="foot">'+esc(t('au.notice'))+'</div>');
   document.getElementById('gB').onclick=doGoogle;
+  document.getElementById('gTest').onclick=()=>showTest();
+}
+function showTest(msg){
+  state='test';
+  screen('<div class="mk">'+MARK+'</div><h2>'+esc(t('au.test'))+'</h2><p class="sub">'+esc(t('au.testSub'))+'</p>'
+  +'<label>'+esc(t('c.email'))+'</label><input id="gE" type="email" autocomplete="username" placeholder="test@school.edu.hk">'
+  +'<label>'+esc(t('c.password'))+'</label><input id="gP" type="password" autocomplete="current-password">'
+  +'<button class="btn" id="gB2" type="button" style="margin-top:14px">'+esc(t('c.signIn'))+'</button>'
+  +'<p class="err">'+esc(msg||'')+'</p>'
+  +'<div class="links"><button class="link" id="gBack" type="button">'+esc(t('au.back'))+'</button></div>'
+  +'<div class="foot">'+esc(t('au.notice'))+'</div>');
+  const go=async()=>{
+    const e=document.getElementById('gE').value.trim(),p=document.getElementById('gP').value;
+    if(!e||!p){const el=gate.querySelector('.err');if(el)el.textContent=t('au.needEP');return;}
+    const b=document.getElementById('gB2');b.disabled=true;
+    try{await auth.signInWithEmailAndPassword(e,p);}
+    catch(x){b.disabled=false;const el=gate.querySelector('.err');if(el)el.textContent=errText(x);}
+  };
+  document.getElementById('gB2').onclick=go;
+  document.getElementById('gBack').onclick=()=>showSignin();
+  gate.onkeydown=e=>{if(e.key==='Enter')go();};
+  setTimeout(()=>{const el=document.getElementById('gE');if(el)el.focus();},40);
 }
 function showDenied(u){
   state='denied';document.body.classList.add('auth-locked');
@@ -60,7 +83,7 @@ async function loadProfile(u){
   if(['admin','head','member'].indexOf(p.role)<0)return null;
   const uref=db.ref('drama/users/'+u.uid);
   const old=(await uref.once('value')).val()||{};
-  await uref.update(Object.assign({},p,{createdAt:old.createdAt||Date.now(),lastLogin:Date.now()}));
+  await uref.update(Object.assign({},p,{createdAt:old.createdAt||Date.now(),lastLogin:Date.now(),revoked:false}));
   return p;
 }
 function bar(u,p){
@@ -69,12 +92,16 @@ function bar(u,p){
   let b=document.getElementById('authBar');
   if(!b){b=document.createElement('span');b.id='authBar';b.className='row';b.style.gap='8px';tb.appendChild(b);}
   b.innerHTML='<span class="role'+(p.role==='member'?' staff':'')+'">'+esc(t('role.'+p.role))+'</span><span class="mail" title="'+esc(u.email||'')+'">'+esc(u.email||'')+'</span><button class="iconbtn" id="abOut" type="button">'+esc(t('c.signOut'))+'</button>';
-  document.getElementById('abOut').onclick=()=>auth.signOut();
+  document.getElementById('abOut').onclick=()=>{
+    try{db.ref('drama/audit').push({at:Date.now(),by:u.uid,byName:nm(p),kind:'auth',action:'signout',target:u.uid,d:{email:p.email}}).then(()=>auth.signOut()).catch(()=>auth.signOut());}
+    catch(e){auth.signOut();}
+  };
 }
 function applyProfile(u,p){
   const wasLocked=document.body.classList.contains('auth-locked');
   user=u;profile=p;
   gate.style.display='none';document.body.classList.remove('auth-locked');bar(u,p);
+  if(wasLocked){try{db.ref('drama/audit').push({at:Date.now(),by:u.uid,byName:nm(p),kind:'auth',action:'login',target:u.uid,d:{email:p.email,provider:(u.providerData&&u.providerData[0]&&u.providerData[0].providerId)||'password'}}).catch(()=>{});}catch(e){}}
   if(!started&&typeof startFn==='function'){started=true;try{startFn(u,p);}catch(e){console.error(e);}}
   try{document.dispatchEvent(new CustomEvent(wasLocked?'auth-ready':'auth-profile',{detail:{user:u,profile:p}}));}catch(e){}
 }
@@ -103,7 +130,7 @@ function boot(){
           if(booting)return;
           if(!s.exists()){showDenied(u);return;}
           try{const p2=await loadProfile(u);if(p2)applyProfile(u,p2);else showDenied(u);}
-          catch(e){/* keep current session */}
+          catch(e){}
         },()=>{});
       }
     }catch(e){showSignin(t('au.readFail')+': '+(e.message||e));}
@@ -111,7 +138,7 @@ function boot(){
   });
   document.addEventListener('langchange',()=>{
     if(gate.style.display==='none'){if(user&&profile)bar(user,profile);return;}
-    if(state==='signin')showSignin();else if(state==='loading')showLoading();
+    if(state==='signin')showSignin();else if(state==='test')showTest();else if(state==='loading')showLoading();
     else if(state==='denied'&&user)showDenied(user);
   });
 }
