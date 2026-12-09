@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KTMC DF27 Portal</title>
+<title>KTMC Drama · 戲劇學會系統</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -23,13 +23,22 @@
 
 <div class="shell">
   <aside class="rail" id="rail">
-    <button data-tab="schedule" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span data-i18n="tab.schedule"></span></button>
-    <button data-tab="attendance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/></svg><span data-i18n="tab.attendance"></span></button>
-    <button data-tab="na"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M13 2v5h5"/><path d="M9 13h6M9 17h6"/></svg><span data-i18n="tab.na"></span></button>
-    <button data-tab="members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15 15c3 0 6 2 6 5"/></svg><span data-i18n="tab.members"></span></button>
-    <button data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span data-i18n="tab.audit"></span></button>
-    <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></svg><span data-i18n="tab.settings"></span></button>
-    <button data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span data-i18n="tab.profile"></span></button>
+    <div class="grp" data-cat="events" data-i18n="cat.events"></div>
+    <button data-tab="schedule" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span class="lbl" data-i18n="tab.schedule"></span></button>
+    <button data-tab="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg><span class="lbl" data-i18n="tab.events"></span><span class="bdg" id="evBdg" hidden>0</span></button>
+    <button data-tab="days"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M12 13v4M10 15h4"/></svg><span class="lbl" data-i18n="tab.days"></span></button>
+    <button data-tab="presets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"/></svg><span class="lbl" data-i18n="tab.presets"></span></button>
+    <div class="grp" data-cat="att" data-i18n="cat.att"></div>
+    <button data-tab="attendance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M9 16l2 2 4-4"/></svg><span class="lbl" data-i18n="tab.attendance"></span></button>
+    <button data-tab="na"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M13 2v5h5"/><path d="M9 13h6M9 17h6"/></svg><span class="lbl" data-i18n="tab.na"></span><span class="bdg ac" id="naBdg" hidden>0</span></button>
+    <div class="grp" data-cat="people" data-i18n="cat.people"></div>
+    <button data-tab="members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg><span class="lbl" data-i18n="tab.members"></span></button>
+    <button data-tab="departments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg><span class="lbl" data-i18n="tab.departments"></span></button>
+    <div class="grp" data-cat="sys" data-i18n="cat.sys"></div>
+    <button data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lbl" data-i18n="tab.audit"></span></button>
+    <button data-tab="system"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="lbl" data-i18n="tab.system"></span></button>
+    <div class="grp" data-cat="me" data-i18n="cat.me"></div>
+    <button data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="lbl" data-i18n="tab.profile"></span></button>
     <div class="rfoot" data-i18n="app.sub"></div>
   </aside>
 
@@ -55,19 +64,82 @@
         <div class="row" style="margin-bottom:6px">
           <h3 id="dayTitle" style="margin:0;border:0;padding:0">—</h3>
           <span class="chip" id="dayMarkChip" hidden></span>
+          <span class="spacer"></span>
+          <button class="btn ghost sm" id="dayManageBtn" type="button" hidden data-i18n="ev.manageDay"></button>
         </div>
-        <div class="row day-edit" id="dayEdit" hidden>
-          <select id="dayType" style="width:auto">
+        <div id="dayList"></div>
+      </div>
+    </section>
+
+    <section class="tabpanel" id="tab-events">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px">
+          <h3 style="margin:0;border:0;padding:0" data-i18n="ev.listTitle"></h3>
+          <span class="spacer"></span>
+          <button class="btn sm" id="btnAddEvent2" type="button" data-i18n="sc.add"></button>
+        </div>
+        <div class="filters">
+          <div class="grow"><input id="evSearch" data-ph="ev.searchPh"></div>
+          <div><select id="evTypeF">
+            <option value="all" data-i18n="ev.typeAll"></option>
+            <option value="rehearsal" data-i18n="sc.type.rehearsal"></option>
+            <option value="performance" data-i18n="sc.type.performance"></option>
+            <option value="meeting" data-i18n="sc.type.meeting"></option>
+            <option value="other" data-i18n="sc.type.other"></option>
+          </select></div>
+          <div><select id="evDeptF"></select></div>
+          <div><select id="evStatusF">
+            <option value="active" data-i18n="ev.statusActive"></option>
+            <option value="archived" data-i18n="ev.statusArchived"></option>
+            <option value="all" data-i18n="ev.statusAll"></option>
+          </select></div>
+        </div>
+        <div class="scroll"><table><thead id="eventsHead"></thead><tbody id="eventsBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="tabpanel" id="tab-days">
+      <div class="card">
+        <h3 data-i18n="dy.title"></h3>
+        <div class="g">
+          <div><label data-i18n="dy.date"></label><input id="dayDate" type="date"></div>
+          <div><label data-i18n="c.type"></label><select id="dayType">
             <option value="none" data-i18n="sc.dayNone"></option>
             <option value="school" data-i18n="sc.daySchool"></option>
             <option value="holiday" data-i18n="sc.dayHoliday"></option>
             <option value="hk" data-i18n="sc.dayHk"></option>
-          </select>
-          <input id="dayLabel" style="flex:1;min-width:140px" data-ph="sc.dayLabel">
+          </select></div>
+          <div style="grid-column:1/-1"><label data-i18n="sc.dayLabel"></label><input id="dayLabel" data-ph="sc.dayLabel"></div>
+        </div>
+        <div class="row" style="margin-top:12px">
           <button class="btn sm" id="daySave" type="button" data-i18n="c.save"></button>
           <button class="btn warn sm" id="dayHkRestore" type="button" hidden data-i18n="sc.dayHkRestore"></button>
         </div>
-        <div id="dayList"></div>
+      </div>
+      <div class="card">
+        <div class="row" style="margin-bottom:6px">
+          <h3 style="margin:0;border:0;padding:0" data-i18n="sc.hkTitle"></h3>
+          <span class="spacer"></span>
+          <button class="btn ghost sm" id="btnHkSeed" type="button" data-i18n="sc.hkSeed"></button>
+          <span class="chip" id="hkCount"></span>
+        </div>
+        <p class="muted" data-i18n="sc.hkNote"></p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="dy.listTitle"></h3>
+        <div id="marksList"></div>
+      </div>
+    </section>
+
+    <section class="tabpanel" id="tab-presets">
+      <div class="card">
+        <div class="row" style="margin-bottom:6px">
+          <h3 style="margin:0;border:0;padding:0" data-i18n="ev.psTitle"></h3>
+          <span class="spacer"></span>
+          <button class="btn sm" id="btnAddPreset" type="button" data-i18n="ev.psAdd"></button>
+        </div>
+        <p class="muted" data-i18n="ev.psNote"></p>
+        <div id="presetList"></div>
       </div>
     </section>
 
@@ -79,7 +151,7 @@
         </div>
       </div>
       <div id="attManage">
-        <div class="card" style="margin-bottom:16px">
+        <div class="card" style="margin-bottom:14px">
           <h3 data-i18n="at.manage"></h3>
           <div class="filters">
             <div class="grow"><label data-i18n="at.event"></label><select id="attEvent"></select></div>
@@ -96,7 +168,7 @@
         <div class="card"><div class="scroll"><table><thead id="rosterHead"></thead><tbody id="rosterBody"></tbody></table></div></div>
       </div>
       <div id="attMy" hidden>
-        <div class="card" style="margin-bottom:16px">
+        <div class="card" style="margin-bottom:14px">
           <h3 data-i18n="at.my"></h3>
           <div class="row" id="attMySum"></div>
           <p class="muted" style="margin-top:10px" data-i18n="at.memberNote"></p>
@@ -168,6 +240,18 @@
       </div>
     </section>
 
+    <section class="tabpanel" id="tab-departments">
+      <div class="card">
+        <h3 data-i18n="se.depts"></h3>
+        <div id="deptList"></div>
+        <div class="g" style="margin-top:14px">
+          <div><label data-i18n="se.deptZh"></label><input id="deptZh"></div>
+          <div><label data-i18n="se.deptEn"></label><input id="deptEn"></div>
+          <div style="align-self:end"><button class="btn" id="btnAddDept" type="button" data-i18n="se.addDept"></button></div>
+        </div>
+      </div>
+    </section>
+
     <section class="tabpanel" id="tab-audit">
       <div class="card">
         <div class="row" style="margin-bottom:12px">
@@ -189,34 +273,7 @@
       </div>
     </section>
 
-    <section class="tabpanel" id="tab-settings">
-      <div class="card">
-        <h3 data-i18n="se.depts"></h3>
-        <div id="deptList"></div>
-        <div class="g" style="margin-top:14px">
-          <div><label data-i18n="se.deptZh"></label><input id="deptZh"></div>
-          <div><label data-i18n="se.deptEn"></label><input id="deptEn"></div>
-          <div style="align-self:end"><button class="btn" id="btnAddDept" type="button" data-i18n="se.addDept"></button></div>
-        </div>
-      </div>
-      <div class="card" id="presetCard">
-        <div class="row" style="margin-bottom:6px">
-          <h3 style="margin:0;border:0;padding:0" data-i18n="ev.psTitle"></h3>
-          <span class="spacer"></span>
-          <button class="btn sm" id="btnAddPreset" type="button" data-i18n="ev.psAdd"></button>
-        </div>
-        <p class="muted" data-i18n="ev.psNote"></p>
-        <div id="presetList"></div>
-      </div>
-      <div class="card">
-        <h3 data-i18n="sc.hkTitle"></h3>
-        <p class="muted" data-i18n="sc.hkNote"></p>
-        <div class="row" style="margin-top:10px">
-          <button class="btn ghost" id="btnHkSeed" type="button" data-i18n="sc.hkSeed"></button>
-          <span class="chip" id="hkCount"></span>
-        </div>
-      </div>
-      <div class="card"><h3 data-i18n="sc.archived"></h3><div id="archList"></div></div>
+    <section class="tabpanel" id="tab-system">
       <div class="card"><h3 data-i18n="se.account"></h3><div class="sum" id="accBox"></div></div>
       <div class="card"><h3 data-i18n="se.backup"></h3><button class="btn ghost" id="btnBackup" type="button" data-i18n="se.backupBtn"></button></div>
     </section>
