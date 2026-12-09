@@ -4,12 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KTMC Drama · 戲劇學會系統</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/lang.css">
 </head>
 <body class="auth-locked">
 
 <header class="topbar">
+  <button class="iconbtn" id="menuBtn" type="button" aria-label="menu">☰</button>
   <div class="brand">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h9v7a4.5 4.5 0 0 1-9 0V4z"/><path d="M5.5 7h.01M9.5 7h.01"/><path d="M5.5 9.5c.8.8 2.2.8 3 0"/><path d="M12 8h9v7a4.5 4.5 0 0 1-9 0V8z"/><path d="M14.5 11h.01M18.5 11h.01"/><path d="M14.5 14c.8-.8 2.2-.8 3 0"/></svg>
     <span data-i18n="app.name"></span>
@@ -17,130 +21,176 @@
   <div class="right"><span class="clock" id="clock">--:--:--</span></div>
 </header>
 
-<main class="wrap" id="app">
-  <nav class="tabnav" id="tabnav">
-    <button data-tab="schedule" class="on" data-i18n="tab.schedule"></button>
-    <button data-tab="attendance" data-i18n="tab.attendance"></button>
-    <button data-tab="na" data-i18n="tab.na"></button>
-    <button data-tab="members" data-i18n="tab.members"></button>
-    <button data-tab="settings" data-i18n="tab.settings"></button>
-    <button data-tab="profile" data-i18n="tab.profile"></button>
-  </nav>
+<div class="shell">
+  <aside class="rail" id="rail">
+    <button data-tab="schedule" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span data-i18n="tab.schedule"></span></button>
+    <button data-tab="attendance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/></svg><span data-i18n="tab.attendance"></span></button>
+    <button data-tab="na"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M13 2v5h5"/><path d="M9 13h6M9 17h6"/></svg><span data-i18n="tab.na"></span></button>
+    <button data-tab="members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15 15c3 0 6 2 6 5"/></svg><span data-i18n="tab.members"></span></button>
+    <button data-tab="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span data-i18n="tab.audit"></span></button>
+    <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></svg><span data-i18n="tab.settings"></span></button>
+    <button data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span data-i18n="tab.profile"></span></button>
+    <div class="rfoot" data-i18n="app.sub"></div>
+  </aside>
 
-  <!-- Schedule -->
-  <section class="tabpanel on" id="tab-schedule">
-    <div class="card">
-      <div class="cal-head">
-        <b class="cal-title" id="calTitle">—</b>
-        <span class="spacer"></span>
-        <button class="btn ghost sm" id="calPrev" type="button">‹</button>
-        <button class="btn ghost sm" id="calToday" type="button" data-i18n="sc.today"></button>
-        <button class="btn ghost sm" id="calNext" type="button">›</button>
-        <button class="btn sm" id="btnAddEvent" type="button" data-i18n="sc.add"></button>
-      </div>
-      <div class="cal" id="calGrid"></div>
-    </div>
-    <div class="card">
-      <h3 id="dayTitle">—</h3>
-      <div id="dayList"></div>
-    </div>
-  </section>
-
-  <!-- Attendance -->
-  <section class="tabpanel" id="tab-attendance">
-    <div id="attManage">
-      <div class="card" style="margin-bottom:16px">
-        <h3 data-i18n="at.manage"></h3>
-        <div class="filters">
-          <div class="grow"><label data-i18n="at.event"></label><select id="attEvent"></select></div>
-          <div id="attDeptWrap"><label data-i18n="c.dept"></label><select id="attDept"></select></div>
+  <main class="main">
+    <section class="tabpanel on" id="tab-schedule">
+      <div class="card">
+        <div class="cal-head">
+          <b class="cal-title" id="calTitle">—</b>
+          <span class="spacer"></span>
+          <button class="btn ghost sm" id="calPrev" type="button">‹</button>
+          <button class="btn ghost sm" id="calToday" type="button" data-i18n="sc.today"></button>
+          <button class="btn ghost sm" id="calNext" type="button">›</button>
+          <button class="btn sm" id="btnAddEvent" type="button" data-i18n="sc.add"></button>
         </div>
-        <p class="help" id="attHeadNote" hidden></p>
-        <div class="row" id="attSum" style="margin-top:12px"></div>
-        <div class="row" style="margin-top:12px">
-          <button class="btn ok sm" id="btnAllPresent" type="button" data-i18n="at.allPresent"></button>
-          <button class="btn warn sm" id="btnAbsAll" type="button" data-i18n="at.absAll"></button>
-          <button class="btn ghost sm" id="btnCsv" type="button" data-i18n="at.csv"></button>
+        <div class="cal" id="calGrid"></div>
+        <div class="row legend">
+          <span class="sw school"></span><span data-i18n="sc.legendSchool"></span>
+          <span class="sw holiday"></span><span data-i18n="sc.legendHoliday"></span>
+          <span class="sw hk"></span><span data-i18n="sc.legendHk"></span>
         </div>
       </div>
-      <div class="card"><div class="scroll"><table><thead id="rosterHead"></thead><tbody id="rosterBody"></tbody></table></div></div>
-    </div>
-    <div id="attMy" hidden>
-      <div class="card" style="margin-bottom:16px">
-        <h3 data-i18n="at.my"></h3>
-        <div class="row" id="attMySum"></div>
-        <p class="muted" style="margin-top:10px" data-i18n="at.memberNote"></p>
+      <div class="card">
+        <div class="row" style="margin-bottom:6px">
+          <h3 id="dayTitle" style="margin:0;border:0;padding:0">—</h3>
+          <span class="chip" id="dayMarkChip" hidden></span>
+        </div>
+        <div class="row day-edit" id="dayEdit" hidden>
+          <select id="dayType" style="width:auto">
+            <option value="none" data-i18n="sc.dayNone"></option>
+            <option value="school" data-i18n="sc.daySchool"></option>
+            <option value="holiday" data-i18n="sc.dayHoliday"></option>
+          </select>
+          <input id="dayLabel" style="flex:1;min-width:160px" data-ph="sc.dayLabel">
+          <button class="btn sm" id="daySave" type="button" data-i18n="c.save"></button>
+        </div>
+        <div id="dayList"></div>
       </div>
-      <div class="card"><div class="scroll"><table><thead id="attMyHead"></thead><tbody id="attMyBody"></tbody></table></div></div>
-    </div>
-  </section>
+    </section>
 
-  <!-- N/A submissions -->
-  <section class="tabpanel" id="tab-na">
-    <div class="card" id="naSubmitCard" hidden>
-      <h3 data-i18n="na.submitTitle"></h3>
-      <div class="g">
-        <div style="grid-column:1/-1"><label data-i18n="na.event"></label><select id="naEvent"></select></div>
-        <div style="grid-column:1/-1"><label data-i18n="c.reason"></label><textarea id="naReason" data-ph="na.reasonPh"></textarea></div>
+    <section class="tabpanel" id="tab-attendance">
+      <div id="attManage">
+        <div class="card" style="margin-bottom:16px">
+          <h3 data-i18n="at.manage"></h3>
+          <div class="filters">
+            <div class="grow"><label data-i18n="at.event"></label><select id="attEvent"></select></div>
+            <div id="attDeptWrap"><label data-i18n="c.dept"></label><select id="attDept"></select></div>
+          </div>
+          <p class="help" id="attHeadNote" hidden></p>
+          <div class="row" id="attSum" style="margin-top:12px"></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn ok sm" id="btnAllPresent" type="button" data-i18n="at.allPresent"></button>
+            <button class="btn warn sm" id="btnAbsAll" type="button" data-i18n="at.absAll"></button>
+            <button class="btn ghost sm" id="btnCsv" type="button" data-i18n="at.csv"></button>
+          </div>
+        </div>
+        <div class="card"><div class="scroll"><table><thead id="rosterHead"></thead><tbody id="rosterBody"></tbody></table></div></div>
       </div>
-      <div class="row" style="margin-top:12px"><button class="btn" id="btnNaSubmit" type="button" data-i18n="na.submit"></button></div>
-    </div>
-    <div class="card">
-      <div class="row" style="margin-bottom:12px">
-        <h3 id="naListTitle" style="margin:0;border:0;padding:0"></h3>
-        <span class="spacer"></span>
-        <div id="naFilterWrap"><select id="naFilter">
-          <option value="all" data-i18n="na.filterAll"></option>
-          <option value="pending" data-i18n="c.pending"></option>
-          <option value="approved" data-i18n="c.approved"></option>
-          <option value="rejected" data-i18n="c.rejected"></option>
-        </select></div>
+      <div id="attMy" hidden>
+        <div class="card" style="margin-bottom:16px">
+          <h3 data-i18n="at.my"></h3>
+          <div class="row" id="attMySum"></div>
+          <p class="muted" style="margin-top:10px" data-i18n="at.memberNote"></p>
+        </div>
+        <div class="card"><div class="scroll"><table><thead id="attMyHead"></thead><tbody id="attMyBody"></tbody></table></div></div>
       </div>
-      <div class="scroll"><table><thead id="naHead"></thead><tbody id="naBody"></tbody></table></div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Members -->
-  <section class="tabpanel" id="tab-members">
-    <div class="card">
-      <div class="row" style="margin-bottom:12px">
-        <h3 id="memTitle" style="margin:0;border:0;padding:0"></h3>
-        <span class="chip" id="memCount"></span>
-        <span class="spacer"></span>
-        <input id="memSearch" style="max-width:260px" data-ph="mb.searchPh">
-        <button class="btn sm" id="btnAddMember" type="button" data-i18n="mb.add"></button>
+    <section class="tabpanel" id="tab-na">
+      <div class="card" id="naSubmitCard" hidden>
+        <h3 data-i18n="na.submitTitle"></h3>
+        <div class="g">
+          <div style="grid-column:1/-1"><label data-i18n="na.event"></label><select id="naEvent"></select></div>
+          <div style="grid-column:1/-1"><label data-i18n="c.reason"></label><textarea id="naReason" data-ph="na.reasonPh"></textarea></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="btnNaSubmit" type="button" data-i18n="na.submit"></button></div>
       </div>
-      <div class="scroll"><table><thead id="memHead"></thead><tbody id="memBody"></tbody></table></div>
-      <p class="muted" style="margin-top:12px" id="memFoot" data-i18n="mb.foot"></p>
-    </div>
-  </section>
-
-  <!-- Settings (admin) -->
-  <section class="tabpanel" id="tab-settings">
-    <div class="card">
-      <h3 data-i18n="se.depts"></h3>
-      <div id="deptList"></div>
-      <div class="g" style="margin-top:14px">
-        <div><label data-i18n="se.deptZh"></label><input id="deptZh"></div>
-        <div><label data-i18n="se.deptEn"></label><input id="deptEn"></div>
-        <div style="align-self:end"><button class="btn" id="btnAddDept" type="button" data-i18n="se.addDept"></button></div>
+      <div class="card">
+        <div class="row" style="margin-bottom:12px">
+          <h3 id="naListTitle" style="margin:0;border:0;padding:0"></h3>
+          <span class="spacer"></span>
+          <div id="naFilterWrap"><select id="naFilter">
+            <option value="all" data-i18n="na.filterAll"></option>
+            <option value="pending" data-i18n="c.pending"></option>
+            <option value="approved" data-i18n="c.approved"></option>
+            <option value="rejected" data-i18n="c.rejected"></option>
+            <option value="withdrawn" data-i18n="c.withdrawn"></option>
+          </select></div>
+        </div>
+        <div class="scroll"><table><thead id="naHead"></thead><tbody id="naBody"></tbody></table></div>
       </div>
-    </div>
-    <div class="card"><h3 data-i18n="se.account"></h3><div class="sum" id="accBox"></div></div>
-    <div class="card"><h3 data-i18n="se.backup"></h3><button class="btn ghost" id="btnBackup" type="button" data-i18n="se.backupBtn"></button></div>
-  </section>
+    </section>
 
-  <!-- My profile (member / head) -->
-  <section class="tabpanel" id="tab-profile">
-    <div class="card">
-      <h3 data-i18n="tab.profile"></h3>
-      <div class="sum" id="profBox"></div>
-      <p class="muted" style="margin-top:12px" data-i18n="pf.note"></p>
-    </div>
-  </section>
-</main>
+    <section class="tabpanel" id="tab-members">
+      <div class="card">
+        <div class="row" style="margin-bottom:12px">
+          <h3 id="memTitle" style="margin:0;border:0;padding:0"></h3>
+          <span class="chip" id="memCount"></span>
+          <span class="spacer"></span>
+          <input id="memSearch" style="max-width:260px" data-ph="mb.searchPh">
+          <button class="btn sm" id="btnAddMember" type="button" data-i18n="mb.add"></button>
+        </div>
+        <div class="scroll"><table><thead id="memHead"></thead><tbody id="memBody"></tbody></table></div>
+        <p class="muted" style="margin-top:12px" id="memFoot" data-i18n="mb.foot"></p>
+      </div>
+    </section>
 
-<!-- Event modal -->
+    <section class="tabpanel" id="tab-audit">
+      <div class="card">
+        <div class="row" style="margin-bottom:12px">
+          <h3 style="margin:0;border:0;padding:0" data-i18n="lg.title"></h3>
+          <span class="spacer"></span>
+          <select id="auditKind" style="width:auto">
+            <option value="all" data-i18n="lg.all"></option>
+            <option value="auth" data-i18n="kind.auth"></option>
+            <option value="attendance" data-i18n="kind.attendance"></option>
+            <option value="event" data-i18n="kind.event"></option>
+            <option value="member" data-i18n="kind.member"></option>
+            <option value="dept" data-i18n="kind.dept"></option>
+            <option value="system" data-i18n="kind.system"></option>
+          </select>
+          <input id="auditSearch" style="max-width:220px" data-ph="lg.searchPh">
+        </div>
+        <p class="help" style="margin-bottom:12px" data-i18n="lg.note"></p>
+        <div class="scroll"><table><thead id="auditHead"></thead><tbody id="auditBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="tabpanel" id="tab-settings">
+      <div class="card">
+        <h3 data-i18n="se.depts"></h3>
+        <div id="deptList"></div>
+        <div class="g" style="margin-top:14px">
+          <div><label data-i18n="se.deptZh"></label><input id="deptZh"></div>
+          <div><label data-i18n="se.deptEn"></label><input id="deptEn"></div>
+          <div style="align-self:end"><button class="btn" id="btnAddDept" type="button" data-i18n="se.addDept"></button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 data-i18n="sc.hkTitle"></h3>
+        <p class="muted" data-i18n="sc.hkNote"></p>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" id="btnHkSeed" type="button" data-i18n="sc.hkSeed"></button>
+          <span class="chip" id="hkCount"></span>
+        </div>
+      </div>
+      <div class="card"><h3 data-i18n="sc.archived"></h3><div id="archList"></div></div>
+      <div class="card"><h3 data-i18n="se.account"></h3><div class="sum" id="accBox"></div></div>
+      <div class="card"><h3 data-i18n="se.backup"></h3><button class="btn ghost" id="btnBackup" type="button" data-i18n="se.backupBtn"></button></div>
+    </section>
+
+    <section class="tabpanel" id="tab-profile">
+      <div class="card">
+        <h3 data-i18n="tab.profile"></h3>
+        <div class="sum" id="profBox"></div>
+        <p class="muted" style="margin-top:12px" data-i18n="pf.note"></p>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="railScrim"></div>
+
 <div class="scrim" id="eventModal"><div class="modal">
   <div class="row"><h3 id="evModalTitle" style="margin:0"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
   <div class="g" style="margin-top:14px">
@@ -154,7 +204,7 @@
     <div><label data-i18n="c.date"></label><input id="evDate" type="date"></div>
     <div><label data-i18n="sc.start"></label><input id="evStart" type="time"></div>
     <div><label data-i18n="sc.end"></label><input id="evEnd" type="time"></div>
-    <div style="grid-column:1/-1"><label data-i18n="c.location"></label><input id="evLoc"></div>
+    <div style="grid-column:1/-1"><label data-i18n="c.location"></label><input id="evLoc" placeholder="Rm 102, 103 (TBC)"></div>
     <div style="grid-column:1/-1"><label data-i18n="c.dept"></label>
       <label class="check" style="margin-bottom:8px"><input type="checkbox" id="evAll"><span data-i18n="sc.allDepts"></span></label>
       <div class="row" id="evDepts"></div>
@@ -168,9 +218,9 @@
   </div>
 </div></div>
 
-<!-- Member modal -->
 <div class="scrim" id="memberModal"><div class="modal">
   <div class="row"><h3 id="mbModalTitle" style="margin:0"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
+  <p class="help" id="mbSelfHint" hidden data-i18n="mb.selfHint"></p>
   <div class="g" style="margin-top:14px">
     <div style="grid-column:1/-1"><label data-i18n="mb.email"></label><input id="mbEmail" type="email" placeholder="student@gmail.com"><p class="muted small" style="margin-top:5px" data-i18n="mb.emailHint"></p></div>
     <div><label data-i18n="c.zh"></label><input id="mbZh"></div>
@@ -183,6 +233,13 @@
       <option value="head" data-i18n="role.head"></option>
       <option value="admin" data-i18n="role.admin"></option>
     </select></div>
+    <div style="grid-column:1/-1">
+      <label class="check"><input type="checkbox" id="mbTest"><span data-i18n="mb.test"></span></label>
+      <div id="mbTestWrap" hidden style="margin-top:8px">
+        <label data-i18n="mb.testPass"></label><input id="mbPass" type="password" autocomplete="new-password" minlength="6">
+        <p class="muted small" style="margin-top:5px" data-i18n="mb.testHint"></p>
+      </div>
+    </div>
   </div>
   <p class="status" id="mbErr"></p>
   <div class="row" style="margin-top:10px">
@@ -191,7 +248,6 @@
   </div>
 </div></div>
 
-<!-- N/A review modal -->
 <div class="scrim" id="reviewModal"><div class="modal">
   <div class="row"><h3 style="margin:0" data-i18n="na.reviewTitle"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
   <div class="sum" id="rvInfo"></div>
@@ -201,6 +257,27 @@
     <button class="btn" id="rvConfirm" type="button"></button>
     <button class="btn ghost" type="button" data-close data-i18n="c.cancel"></button>
   </div>
+</div></div>
+
+<div class="scrim" id="rsModal"><div class="modal">
+  <div class="row"><h3 style="margin:0" data-i18n="na.resubmitTitle"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
+  <div class="sum" id="rsInfo"></div>
+  <label data-i18n="na.newReason"></label><textarea id="rsReason"></textarea>
+  <p class="muted small" style="margin-top:8px" data-i18n="na.resubmitHint"></p>
+  <div class="row" style="margin-top:12px">
+    <button class="btn" id="rsSave" type="button" data-i18n="na.submit"></button>
+    <button class="btn ghost" type="button" data-close data-i18n="c.cancel"></button>
+  </div>
+</div></div>
+
+<div class="scrim" id="histModal"><div class="modal">
+  <div class="row"><h3 style="margin:0" data-i18n="na.historyTitle"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
+  <div class="tl" id="histBody"></div>
+</div></div>
+
+<div class="scrim" id="auditModal"><div class="modal">
+  <div class="row"><h3 style="margin:0" data-i18n="lg.env"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
+  <pre class="code" id="auditDetail"></pre>
 </div></div>
 
 <div class="toast" id="toast"></div>
