@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KTMC DF27 Portal</title>
+<title>KTMC Drama · 戲劇學會系統</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -63,7 +63,7 @@
             <option value="holiday" data-i18n="sc.dayHoliday"></option>
             <option value="hk" data-i18n="sc.dayHk"></option>
           </select>
-          <input id="dayLabel" style="flex:1;min-width:160px" data-ph="sc.dayLabel">
+          <input id="dayLabel" style="flex:1;min-width:140px" data-ph="sc.dayLabel">
           <button class="btn sm" id="daySave" type="button" data-i18n="c.save"></button>
           <button class="btn warn sm" id="dayHkRestore" type="button" hidden data-i18n="sc.dayHkRestore"></button>
         </div>
@@ -72,6 +72,12 @@
     </section>
 
     <section class="tabpanel" id="tab-attendance">
+      <div class="row view-row" id="attViewWrap" hidden>
+        <div class="seg view" id="attView">
+          <button type="button" data-view="manage" class="on" data-i18n="at.view.manage"></button>
+          <button type="button" data-view="my" data-i18n="at.view.my"></button>
+        </div>
+      </div>
       <div id="attManage">
         <div class="card" style="margin-bottom:16px">
           <h3 data-i18n="at.manage"></h3>
@@ -100,7 +106,7 @@
     </section>
 
     <section class="tabpanel" id="tab-na">
-      <div class="card" id="naSubmitCard" hidden>
+      <div class="card" id="naSubmitCard">
         <h3 data-i18n="na.submitTitle"></h3>
         <div class="g">
           <div style="grid-column:1/-1"><label data-i18n="na.event"></label><select id="naEvent"></select></div>
@@ -121,6 +127,13 @@
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="btnNaSubmit" type="button" data-i18n="na.submit"></button></div>
       </div>
+      <div class="row view-row" id="naViewWrap" hidden>
+        <div class="seg view" id="naView">
+          <button type="button" data-view="my" data-i18n="na.view.my"></button>
+          <button type="button" data-view="dept" data-i18n="na.view.dept"></button>
+          <button type="button" data-view="all" data-i18n="na.view.all"></button>
+        </div>
+      </div>
       <div class="card">
         <div class="row" style="margin-bottom:12px">
           <h3 id="naListTitle" style="margin:0;border:0;padding:0"></h3>
@@ -139,14 +152,16 @@
 
     <section class="tabpanel" id="tab-members">
       <div class="card">
-        <div class="row" style="margin-bottom:12px">
+        <div class="row" style="margin-bottom:10px">
           <h3 id="memTitle" style="margin:0;border:0;padding:0"></h3>
           <span class="chip" id="memCount"></span>
           <span class="spacer"></span>
-          <input id="memSearch" style="max-width:220px" data-ph="mb.searchPh">
+          <button class="btn sm" id="btnAddMember" type="button" data-i18n="mb.add"></button>
+        </div>
+        <div class="row mem-tools">
+          <input id="memSearch" data-ph="mb.searchPh">
           <button class="btn ghost sm" id="btnExportXlsx" type="button" data-i18n="mb.exportXlsx"></button>
           <button class="btn ghost sm" id="btnImport" type="button" data-i18n="mb.import"></button>
-          <button class="btn sm" id="btnAddMember" type="button" data-i18n="mb.add"></button>
         </div>
         <div class="scroll"><table><thead id="memHead"></thead><tbody id="memBody"></tbody></table></div>
         <p class="muted" style="margin-top:12px" id="memFoot" data-i18n="mb.foot"></p>
@@ -167,7 +182,7 @@
             <option value="dept" data-i18n="kind.dept"></option>
             <option value="system" data-i18n="kind.system"></option>
           </select>
-          <input id="auditSearch" style="max-width:220px" data-ph="lg.searchPh">
+          <input id="auditSearch" style="flex:1 1 160px;max-width:260px" data-ph="lg.searchPh">
         </div>
         <p class="help" style="margin-bottom:12px" data-i18n="lg.note"></p>
         <div class="scroll"><table><thead id="auditHead"></thead><tbody id="auditBody"></tbody></table></div>
@@ -270,7 +285,7 @@
   <p class="help" style="margin-top:12px" data-i18n="mb.importHint"></p>
   <div class="row" style="margin-top:12px">
     <button class="btn ghost sm" id="btnTemplate" type="button" data-i18n="mb.template"></button>
-    <input type="file" id="impFile" accept=".xlsx,.xls,.csv" style="flex:1;min-width:220px">
+    <input type="file" id="impFile" accept=".xlsx,.xls,.csv" style="flex:1;min-width:200px">
   </div>
   <div class="row" id="impSum" style="margin-top:12px"></div>
   <div class="scroll imp-scroll" id="impTableWrap" hidden style="margin-top:10px"><table><thead id="impHead"></thead><tbody id="impBody"></tbody></table></div>
