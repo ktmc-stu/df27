@@ -1,4 +1,4 @@
-/* js/app.js — Drama Portal v3: Sunday-first calendar + day marks + HK holidays, test accounts, full audit env. */
+/* js/app.js — Drama Portal v3.1: day editor can set/restore HK public holidays. */
 (function(){
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -175,7 +175,11 @@ function renderSchedule(){
   const chip=$('dayMarkChip');
   if(mk){chip.hidden=false;chip.textContent=(mk.type==='hk'?t('sc.legendHk'):mk.type==='school'?t('sc.legendSchool'):t('sc.legendHoliday'))+(dayMarkName(mk)?' · '+dayMarkName(mk):'');}
   else chip.hidden=true;
-  if(role()==='admin'){$('dayType').value=mk?mk.type:'none';$('dayLabel').value=mk?(mk.label||''):'';}
+  if(role()==='admin'){
+    $('dayType').value=mk?mk.type:'none';
+    $('dayLabel').value=mk?(mk.label||''):'';
+    $('dayHkRestore').hidden=!(HK[S.sel]&&(!mk||mk.type!=='hk'));
+  }
   const list=(byDate[S.sel]||[]);
   $('dayList').innerHTML=list.map(([id,ev])=>{
     const r=role(),mine=targets(ev,prof().department);
@@ -550,9 +554,23 @@ function bindUI(){
     const path='settings/days/'+S.sel;
     try{
       if(type==='none')await R().child(path).remove();
+      else if(type==='hk'){
+        const h=HK[S.sel];const data={type:'hk'};
+        if(label)data.label=label;
+        if(h){data.zh=h.zh;data.en=h.en;data.auto=!label;}
+        await R().child(path).set(data);
+      }
       else await R().child(path).set({type,label});
       log('event','day-mark',S.sel,{type,label});
       toast(t('c.saved'));
+    }catch(x){fail(x);}
+  };
+  $('dayHkRestore').onclick=async()=>{
+    const h=HK[S.sel];if(!h)return;
+    try{
+      await R().child('settings/days/'+S.sel).set({type:'hk',zh:h.zh,en:h.en,auto:true});
+      log('event','day-mark',S.sel,{type:'hk',restore:true});
+      toast(t('sc.dayHkRestored'));
     }catch(x){fail(x);}
   };
   $('dayList').addEventListener('click',e=>{
@@ -612,7 +630,7 @@ function bindUI(){
     const id=b.dataset.ddel,d=S.depts[id];
     if(confirm(t('se.deptDelQ')))R().child('settings/departments/'+id).remove().then(()=>{log('dept','dept-remove',id,{zh:d&&d.zh,en:d&&d.en});toast(t('c.deleted'));}).catch(fail);
   });
-  $('btnHkSeed').onclick=()=>{seedHK(true).then(()=>{log('event','hk-seed','',{n:Object.keys(HK).length});toast(t('c.saved'));}).catch(fail);};
+  $('btnHkSeed').onclick=()=>{seedHK(true).then(()=>{log('event','hk-seed','',{n:Object.keys(HK).length});toast(t('sc.dayHkRestored'));}).catch(fail);};
   $('archList').addEventListener('click',e=>{const b=e.target.closest('button[data-restore]');if(b)restoreEvent(b.dataset.restore);});
   $('btnBackup').onclick=()=>{R().once('value').then(s=>{dl(new Blob([JSON.stringify(s.val(),null,2)],{type:'application/json'}),'drama-backup-'+today()+'.json');log('system','backup','',{ });toast(t('se.backupOk'));}).catch(fail);};
   document.addEventListener('click',e=>{
