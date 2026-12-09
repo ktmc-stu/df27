@@ -199,6 +199,15 @@
           <div style="align-self:end"><button class="btn" id="btnAddDept" type="button" data-i18n="se.addDept"></button></div>
         </div>
       </div>
+      <div class="card" id="presetCard">
+        <div class="row" style="margin-bottom:6px">
+          <h3 style="margin:0;border:0;padding:0" data-i18n="ev.psTitle"></h3>
+          <span class="spacer"></span>
+          <button class="btn sm" id="btnAddPreset" type="button" data-i18n="ev.psAdd"></button>
+        </div>
+        <p class="muted" data-i18n="ev.psNote"></p>
+        <div id="presetList"></div>
+      </div>
       <div class="card">
         <h3 data-i18n="sc.hkTitle"></h3>
         <p class="muted" data-i18n="sc.hkNote"></p>
@@ -225,7 +234,16 @@
 
 <div class="scrim" id="eventModal"><div class="modal">
   <div class="row"><h3 id="evModalTitle" style="margin:0"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
-  <div class="g" style="margin-top:14px">
+  <div class="preset-bar">
+    <label data-i18n="ev.preset"></label>
+    <div class="row" style="gap:8px">
+      <select id="evPreset" style="flex:1;min-width:150px"></select>
+      <button class="btn ghost sm" id="evPresetSave" type="button" data-i18n="ev.saveAs"></button>
+      <button class="btn ghost sm" id="evPresetManage" type="button" data-i18n="ev.manage"></button>
+    </div>
+    <p class="muted small" id="evPresetHint" style="margin-top:6px" hidden></p>
+  </div>
+  <div class="g">
     <div style="grid-column:1/-1"><label data-i18n="c.title"></label><input id="evTitle"></div>
     <div><label data-i18n="c.type"></label><select id="evType">
       <option value="rehearsal" data-i18n="sc.type.rehearsal"></option>
@@ -246,6 +264,35 @@
   <p class="status" id="evErr"></p>
   <div class="row" style="margin-top:10px">
     <button class="btn" id="evSave" type="button" data-i18n="c.save"></button>
+    <button class="btn ghost" type="button" data-close data-i18n="c.cancel"></button>
+  </div>
+</div></div>
+
+<div class="scrim" id="presetModal"><div class="modal">
+  <div class="row"><h3 id="psModalTitle" style="margin:0"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
+  <div class="g" style="margin-top:14px">
+    <div style="grid-column:1/-1"><label data-i18n="ev.psName"></label><input id="psName" data-ph="ev.psNamePh"></div>
+    <div style="grid-column:1/-1"><label class="check"><input type="checkbox" id="psDef"><span data-i18n="ev.psDef"></span></label></div>
+    <div style="grid-column:1/-1"><label data-i18n="c.title"></label><input id="psTitle"></div>
+    <div><label data-i18n="c.type"></label><select id="psType">
+      <option value="rehearsal" data-i18n="sc.type.rehearsal"></option>
+      <option value="performance" data-i18n="sc.type.performance"></option>
+      <option value="meeting" data-i18n="sc.type.meeting"></option>
+      <option value="other" data-i18n="sc.type.other"></option>
+    </select></div>
+    <div><label data-i18n="sc.start"></label><input id="psStart" type="time"></div>
+    <div><label data-i18n="sc.end"></label><input id="psEnd" type="time"></div>
+    <div style="grid-column:1/-1"><label data-i18n="c.location"></label><input id="psLoc" placeholder="Rm 102, 103 (TBC)"></div>
+    <div style="grid-column:1/-1"><label data-i18n="c.dept"></label>
+      <label class="check" style="margin-bottom:8px"><input type="checkbox" id="psAll"><span data-i18n="sc.allDepts"></span></label>
+      <div class="row" id="psDepts"></div>
+    </div>
+    <div style="grid-column:1/-1"><label data-i18n="c.notes"></label><textarea id="psNotes"></textarea></div>
+  </div>
+  <p class="status" id="psErr"></p>
+  <div class="row" style="margin-top:10px">
+    <button class="btn" id="psSave" type="button" data-i18n="c.save"></button>
+    <button class="btn bad" id="psDelete" type="button" hidden data-i18n="c.delete"></button>
     <button class="btn ghost" type="button" data-close data-i18n="c.cancel"></button>
   </div>
 </div></div>
