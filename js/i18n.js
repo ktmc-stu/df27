@@ -2,7 +2,7 @@
 (function(){
 const KEY='dramaLang';let lang=localStorage.getItem(KEY)||'zh';
 const D={zh:{
-'app.name':'戲劇學會系統','app.sub':'觀塘瑪利諾書院',
+'app.name':'DF27 系統','app.sub':'觀塘瑪利諾書院',
 'c.lang':'EN','c.signIn':'登入','c.signOut':'登出','c.save':'儲存','c.cancel':'取消','c.close':'關閉','c.delete':'刪除','c.edit':'編輯','c.add':'新增','c.search':'搜尋','c.email':'電郵','c.status':'狀態','c.role':'角色','c.actions':'操作','c.date':'日期','c.time':'時間','c.class':'班別','c.no':'班號','c.zh':'中文姓名','c.en':'英文姓名','c.name':'姓名','c.dept':'組別','c.all':'全部','c.loading':'載入中','c.processing':'處理中','c.saved':'已儲存','c.deleted':'已刪除','c.updated':'已更新','c.noData':'暫無資料','c.fail':'操作失敗','c.denied':'寫入被拒：權限不足','c.you':'（你）','c.present':'出席','c.late':'遲到','c.absent':'缺席','c.excused':'請假','c.unmarked':'未點名','c.pending':'待審批','c.approved':'已批准','c.rejected':'已拒絕','c.withdrawn':'已撤回','c.title':'標題','c.location':'地點','c.type':'類型','c.notes':'備註','c.reason':'原因','c.export':'匯出','c.withdraw':'撤回','c.approve':'批准','c.reject':'拒絕','c.member':'成員','c.submittedAt':'提交時間','c.reviewedBy':'審批者','c.total':'總人數','c.menu':'選單','c.password':'密碼',
 'role.admin':'管理員','role.head':'組長','role.member':'組員',
 'tab.schedule':'行事曆','tab.attendance':'點名','tab.na':'缺席申請','tab.members':'成員管理','tab.settings':'系統設定','tab.profile':'個人資料','tab.audit':'操作記錄',
@@ -22,7 +22,7 @@ const D={zh:{
 'log.login':'登入','log.signout':'登出','log.mark':'點名','log.bulk-mark':'批量點名','log.export':'匯出 CSV','log.event-add':'新增活動','log.event-edit':'編輯活動','log.event-archive':'歸檔活動','log.event-restore':'還原活動','log.member-add':'新增成員','log.member-edit':'編輯成員','log.member-remove':'移除成員','log.dept-add':'新增組別','log.dept-remove':'移除組別','log.backup':'下載備份','log.day-mark':'設定日子','log.view':'開啟頁面','log.lang':'切換語言','log.denied':'寫入被拒','log.test-create':'建立測試帳戶','log.hk-seed':'匯入公衆假期',
 'log.submit':'提交申請','log.resubmit':'重新申請','log.withdraw':'撤回','log.approve':'批准','log.reject':'拒絕','log.reopen':'重設待審','log.auto-excuse':'自動標記點名','log.auto-unexcuse':'還原自動標記'
 },en:{
-'app.name':'Drama Club Portal','app.sub':'Kwun Tong Maryknoll College',
+'app.name':'Drama Festival 2027 Portal','app.sub':'Kwun Tong Maryknoll College',
 'c.lang':'中文','c.signIn':'Sign in','c.signOut':'Sign out','c.save':'Save','c.cancel':'Cancel','c.close':'Close','c.delete':'Delete','c.edit':'Edit','c.add':'Add','c.search':'Search','c.email':'Email','c.status':'Status','c.role':'Role','c.actions':'Actions','c.date':'Date','c.time':'Time','c.class':'Class','c.no':'Class No.','c.zh':'Chinese name','c.en':'English name','c.name':'Name','c.dept':'Department','c.all':'All','c.loading':'Loading','c.processing':'Processing','c.saved':'Saved','c.deleted':'Deleted','c.updated':'Updated','c.noData':'No data','c.fail':'Operation failed','c.denied':'Write denied: insufficient permission','c.you':'(you)','c.present':'Present','c.late':'Late','c.absent':'Absent','c.excused':'Excused','c.unmarked':'Unmarked','c.pending':'Pending','c.approved':'Approved','c.rejected':'Rejected','c.withdrawn':'Withdrawn','c.title':'Title','c.location':'Location','c.type':'Type','c.notes':'Notes','c.reason':'Reason','c.export':'Export','c.withdraw':'Withdraw','c.approve':'Approve','c.reject':'Reject','c.member':'Member','c.submittedAt':'Submitted','c.reviewedBy':'Reviewed by','c.total':'Total','c.menu':'Menu','c.password':'Password',
 'role.admin':'Admin','role.head':'Dept Head','role.member':'Member',
 'tab.schedule':'Schedule','tab.attendance':'Attendance','tab.na':'N/A Submissions','tab.members':'Members','tab.settings':'Settings','tab.profile':'My Profile','tab.audit':'Audit Log',
