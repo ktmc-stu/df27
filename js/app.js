@@ -1,4 +1,4 @@
-/* js/app.js — Drama Portal v3.1: day editor can set/restore HK public holidays. */
+/* js/app.js — Drama Portal v3.2: N/A kinds (absent / late / early) with expected times. */
 (function(){
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,7 +19,7 @@ const HK={
 '2027-01-01':{zh:'元旦',en:'New Year\u2019s Day'},'2027-02-06':{zh:'農曆年初一',en:'Lunar New Year\u2019s Day'},'2027-02-08':{zh:'農曆年初三',en:'Third day of LNY'},'2027-02-09':{zh:'農曆新年補假',en:'LNY in lieu'},'2027-03-26':{zh:'耶穌受難節',en:'Good Friday'},'2027-03-27':{zh:'耶穌受難節翌日',en:'Day after Good Friday'},'2027-03-29':{zh:'復活節星期一',en:'Easter Monday'},'2027-04-05':{zh:'清明節',en:'Ching Ming Festival'},'2027-05-01':{zh:'勞動節',en:'Labour Day'},'2027-05-13':{zh:'佛誕',en:'Buddha\u2019s Birthday'},'2027-06-09':{zh:'端午節',en:'Tuen Ng Festival'},'2027-07-01':{zh:'特區成立紀念日',en:'HKSAR Establishment Day'},'2027-09-16':{zh:'中秋節翌日',en:'Day after Mid-Autumn'},'2027-10-01':{zh:'國慶日',en:'National Day'},'2027-10-08':{zh:'重陽節',en:'Chung Yeung Festival'},'2027-12-25':{zh:'聖誕節',en:'Christmas Day'},'2027-12-27':{zh:'聖誕節翌日補假',en:'Boxing Day in lieu'}
 };
 const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',naFilter:'all',naSel:'',memQ:'',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
-let evEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
+let evEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,naKind='absent',rsKind='absent',wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
 const ENV={};
 
 const mq=window.matchMedia('(max-width:760px)');
@@ -63,7 +63,17 @@ function cmpUser(a,b){const di=Object.keys(S.depts);const x=di.indexOf(a[1].depa
 const emailKey=e=>String(e||'').toLowerCase().trim().replace(/\./g,',');
 function uidByEmail(email){return Object.keys(S.users).find(uid=>String(S.users[uid].email||'').toLowerCase()===String(email||'').toLowerCase());}
 function myNA(eid){return Object.values(S.na).find(n=>n.uid===me().uid&&n.eventId===eid&&(n.status==='pending'||n.status==='approved'));}
-function naApprovedFor(eid,uid){return Object.values(S.na).some(n=>n.uid===uid&&n.eventId===eid&&n.status==='approved');}
+function approvedNA(eid,uid){return Object.values(S.na).find(n=>n.uid===uid&&n.eventId===eid&&n.status==='approved');}
+function kindOf(n){return (n&&n.kind)||'absent';}
+function kindChip(n){const k=kindOf(n);return '<span class="chip k-'+k+'">'+esc(t('na.kind.'+k))+(n.time?' '+esc(n.time):'')+'</span>';}
+function setKindUI(segId,kind,wrapId,labelId,inputId){
+  $(segId).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.kind===kind));
+  $(wrapId).hidden=kind==='absent';
+  const key=kind==='early'?'na.time.leave':'na.time.arrive';
+  $(labelId).setAttribute('data-i18n',key);
+  $(labelId).textContent=t(key);
+  if(kind==='absent')$(inputId).value='';
+}
 function canReview(n){const u=S.users[n.uid];return role()==='admin'||(role()==='head'&&u&&u.department===prof().department);}
 function dayMarkName(m){if(!m)return'';return m.label||(I18N.lang==='zh'?m.zh:m.en)||'';}
 function log(kind,action,target,d){try{R().child('audit').push({at:Date.now(),by:me().uid,byName:nameU(prof()),kind,action,target:target||'',d:d||{},env:Object.assign({},ENV)}).catch(()=>{});}catch(e){}}
@@ -259,13 +269,14 @@ function renderAttendance(){
   $('btnAllPresent').disabled=$('btnAbsAll').disabled=$('btnCsv').disabled=!rows.length;
   $('rosterHead').innerHTML='<tr><th>'+esc(t('c.name'))+'</th><th>'+esc(t('c.class'))+'</th><th>'+esc(t('c.dept'))+'</th><th>'+esc(t('c.status'))+'</th><th>'+esc(t('at.by'))+'</th></tr>';
   $('rosterBody').innerHTML=rows.map(([uid,u])=>{
-    const a=marks[uid]||{};
+    const a=marks[uid]||{},an=approvedNA(S.attEvent,uid);
     return '<tr><td><b>'+esc(u.zhName||'')+'</b> <span class="muted">'+esc(u.enName||'')+'</span>'+(uid===me().uid?' <span class="chip">'+esc(t('c.you'))+'</span>':'')+'</td>'
     +'<td class="mono">'+esc(u.class||'')+' '+esc(u.classNo||'')+'</td>'
     +'<td><span class="chip">'+esc(deptName(u.department))+'</span></td>'
     +'<td><div class="seg mini">'+STATS.map(st=>'<button type="button" data-uid="'+esc(uid)+'" data-st="'+st+'" class="'+(a.status===st?'on '+st:'')+'">'+esc(t('c.'+st))+'</button>').join('')+'</div></td>'
     +'<td>'+(a.at?'<span class="muted small">'+esc(a.byName||'')+' · '+esc(fmtTs(a.at))+'</span>':'<span class="ab">'+esc(t('c.unmarked'))+'</span>')
-    +(naApprovedFor(S.attEvent,uid)?' <span class="ab e">'+esc(t('at.naApproved'))+'</span>':'')+'</td></tr>';
+    +(a.time?' <span class="chip">'+esc(a.time)+'</span>':'')
+    +(an?' <span class="ab e">'+esc(t(kindOf(an)==='late'?'at.naLate':kindOf(an)==='early'?'at.naEarly':'at.naApproved'))+(an.time?' '+esc(an.time):'')+'</span>':'')+'</td></tr>';
   }).join('')||emptyRow(5,ev?'at.noMembers':'at.noEvent');
 }
 function renderMyAttendance(){
@@ -273,7 +284,7 @@ function renderMyAttendance(){
   const list=Object.entries(S.att).filter(([eid,m])=>m[uid]).map(([eid,m])=>({eid,ev:S.events[eid],a:m[uid]})).sort((x,y)=>evKey(y.ev).localeCompare(evKey(x.ev)));
   $('attMySum').innerHTML=sumHtml(countStatus(list,x=>x.a.status),list.length);
   $('attMyHead').innerHTML='<tr><th>'+esc(t('c.date'))+'</th><th>'+esc(t('at.event'))+'</th><th>'+esc(t('c.status'))+'</th><th>'+esc(t('at.by'))+'</th></tr>';
-  $('attMyBody').innerHTML=list.map(x=>'<tr><td class="mono">'+esc(x.ev?fmtD(x.ev.date):'—')+'</td><td>'+(x.ev?'<b>'+esc(x.ev.title)+'</b>'+(x.ev.start?' <span class="mono muted small">'+esc(x.ev.start)+'</span>':''):esc(t('na.eventDeleted')))+'</td><td>'+statusPill(x.a.status)+'</td><td class="muted small">'+esc(x.a.byName||'')+' · '+esc(fmtTs(x.a.at))+'</td></tr>').join('')||emptyRow(4,'c.noData');
+  $('attMyBody').innerHTML=list.map(x=>'<tr><td class="mono">'+esc(x.ev?fmtD(x.ev.date):'—')+'</td><td>'+(x.ev?'<b>'+esc(x.ev.title)+'</b>'+(x.ev.start?' <span class="mono muted small">'+esc(x.ev.start)+'</span>':''):esc(t('na.eventDeleted')))+'</td><td>'+statusPill(x.a.status)+'</td><td class="muted small">'+esc(x.a.byName||'')+' · '+esc(fmtTs(x.a.at))+(x.a.time?' · '+esc(x.a.time):'')+'</td></tr>').join('')||emptyRow(4,'c.noData');
 }
 function mark(uid,st){
   R().child('attendance/'+S.attEvent+'/'+uid).set({status:st,by:me().uid,byName:nameU(prof()),at:Date.now()})
@@ -289,9 +300,9 @@ function bulk(st,onlyUnmarked){
 }
 function exportCsv(){
   const ev=S.events[S.attEvent];if(!ev)return;
-  const rows=[['Class','Class No','Chinese Name','English Name','Department','Status','Marked By','Marked At']];
+  const rows=[['Class','Class No','Chinese Name','English Name','Department','Status','Expected Time','Marked By','Marked At']];
   attRoster().forEach(([uid,u])=>{const a=(S.att[S.attEvent]||{})[uid]||{};
-    rows.push([u.class||'',u.classNo||'',u.zhName||'',u.enName||'',deptName(u.department),a.status?t('c.'+a.status):t('c.unmarked'),a.byName||'',a.at?fmtTs(a.at):'']);});
+    rows.push([u.class||'',u.classNo||'',u.zhName||'',u.enName||'',deptName(u.department),a.status?t('c.'+a.status):t('c.unmarked'),a.time||'',a.byName||'',a.at?fmtTs(a.at):'']);});
   const csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
   dl(new Blob([csv],{type:'text/csv;charset=utf-8'}),'attendance_'+ev.date+'.csv');
   log('system','export',S.attEvent,{event:ev.title});
@@ -310,7 +321,7 @@ function renderNA(){
   else if(r==='head')list=list.filter(([id,n])=>{const u=S.users[n.uid];return u&&u.department===prof().department;});
   if(r!=='member'&&S.naFilter!=='all')list=list.filter(([id,n])=>n.status===S.naFilter);
   list.sort((a,b)=>(b[1].at||0)-(a[1].at||0));
-  const cols=r==='member'?['na.event','c.reason','c.status','c.submittedAt','c.actions']:['c.member','na.event','c.reason','c.status','c.submittedAt','c.reviewedBy'].concat(r==='admin'||r==='head'?['c.actions']:[]);
+  const cols=r==='member'?['na.event','na.kind','c.reason','c.status','c.submittedAt','c.actions']:['c.member','na.event','na.kind','c.reason','c.status','c.submittedAt','c.reviewedBy'].concat(r==='admin'||r==='head'?['c.actions']:[]);
   $('naHead').innerHTML='<tr>'+cols.map(k=>'<th>'+esc(t(k))+'</th>').join('')+'</tr>';
   $('naBody').innerHTML=list.map(([id,n])=>{
     const ev=S.events[n.eventId],u=S.users[n.uid],canR=canReview(n);
@@ -327,37 +338,45 @@ function renderNA(){
       else if(n.status==='withdrawn')acts+='<button class="btn warn mini" data-act="reopen" data-id="'+esc(id)+'">'+esc(t('na.reopen'))+'</button> ';
     }
     acts+='<button class="btn ghost mini" data-act="hist" data-id="'+esc(id)+'">'+esc(t('na.history'))+'</button>';
-    if(r==='member')return '<tr><td>'+evCell+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td>'+acts+'</td></tr>';
+    if(r==='member')return '<tr><td>'+evCell+'</td><td>'+kindChip(n)+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td>'+acts+'</td></tr>';
     const rev=n.reviewedByName?esc(n.reviewedByName)+' · '+esc(fmtTs(n.reviewedAt))+(n.reviewNote?'<div class="muted small">'+esc(n.reviewNote)+'</div>':''):'—';
-    return '<tr><td><b>'+esc(nameOf(n.uid))+'</b>'+(u?'<div class="muted small mono">'+esc(u.class||'')+' '+esc(u.classNo||'')+'</div>':'')+'</td><td>'+evCell+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td class="muted small">'+rev+'</td>'+((r==='admin'||r==='head')?'<td>'+acts+'</td>':'')+'</tr>';
+    return '<tr><td><b>'+esc(nameOf(n.uid))+'</b>'+(u?'<div class="muted small mono">'+esc(u.class||'')+' '+esc(u.classNo||'')+'</div>':'')+'</td><td>'+evCell+'</td><td>'+kindChip(n)+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td class="muted small">'+rev+'</td>'+((r==='admin'||r==='head')?'<td>'+acts+'</td>':'')+'</tr>';
   }).join('')||emptyRow(cols.length,'na.none');
 }
 async function submitNA(){
-  const eid=$('naEvent').value,reason=$('naReason').value.trim();
+  const eid=$('naEvent').value,reason=$('naReason').value.trim(),time=$('naTime').value;
   if(!eid||!S.events[eid]){toast(t('na.needEvent'));return;}
+  if(naKind!=='absent'&&!time){toast(t('na.needTime'));return;}
   if(!reason){toast(t('na.needReason'));return;}
   if(myNA(eid)){toast(t('na.dup'));return;}
   try{
-    const ref=await R().child('na').push({uid:me().uid,eventId:eid,reason,status:'pending',at:Date.now()});
-    nlog(ref.key,'submit',{reason});
-    $('naReason').value='';S.naSel='';toast(t('na.submitted'));
+    const data={uid:me().uid,eventId:eid,reason,status:'pending',at:Date.now(),kind:naKind};
+    if(naKind!=='absent')data.time=time;
+    const ref=await R().child('na').push(data);
+    nlog(ref.key,'submit',{kind:naKind,time:naKind!=='absent'?time:'',reason});
+    $('naReason').value='';S.naSel='';
+    naKind='absent';setKindUI('naKind','absent','naTimeWrap','naTimeLabel','naTime');
+    toast(t('na.submitted'));
   }catch(x){fail(x);}
 }
 function openResubmit(id){
   const n=S.na[id];if(!n)return;
-  rsId=id;
+  rsId=id;rsKind=kindOf(n);
   const ev=S.events[n.eventId];
   $('rsInfo').innerHTML='<div><span>'+esc(t('na.event'))+'</span><b>'+(ev?esc(evLabel(ev)):esc(t('na.eventDeleted')))+'</b></div><div><span>'+esc(t('na.oldReason'))+'</span><b>'+esc(n.reason||'')+'</b></div>';
   $('rsReason').value=n.reason||'';
+  $('rsTime').value=n.time||'';
+  setKindUI('rsKind',rsKind,'rsTimeWrap','rsTimeLabel','rsTime');
   openModal('rsModal');
 }
 async function saveResubmit(){
   const n=S.na[rsId];if(!n){closeModals();return;}
-  const reason=$('rsReason').value.trim();
+  const reason=$('rsReason').value.trim(),time=$('rsTime').value;
+  if(rsKind!=='absent'&&!time){toast(t('na.needTime'));return;}
   if(!reason){toast(t('na.needReason'));return;}
   try{
-    await R().child('na/'+rsId).update({reason,status:'pending',updatedAt:Date.now(),reviewedBy:null,reviewedByName:null,reviewedAt:null,reviewNote:null});
-    nlog(rsId,'resubmit',{oldReason:n.reason||'',newReason:reason});
+    await R().child('na/'+rsId).update({reason,status:'pending',updatedAt:Date.now(),kind:rsKind,time:rsKind!=='absent'?time:null,reviewedBy:null,reviewedByName:null,reviewedAt:null,reviewNote:null});
+    nlog(rsId,'resubmit',{kind:rsKind,time:rsKind!=='absent'?time:'',oldReason:n.reason||'',newReason:reason});
     toast(t('na.submitted'));closeModals();
   }catch(x){fail(x);}
 }
@@ -365,11 +384,14 @@ async function naSideEffect(id,n,newStatus){
   const cur=(S.att[n.eventId]||{})[n.uid];
   try{
     if(newStatus==='approved'){
-      if(!cur||cur.status==='absent'||(cur.status==='excused'&&!cur.naId)){
-        await R().child('attendance/'+n.eventId+'/'+n.uid).set({status:'excused',by:me().uid,byName:nameU(prof()),at:Date.now(),naId:id});
-        nlog(id,'auto-excuse',{});
+      const k=kindOf(n),st=k==='late'?'late':k==='early'?'present':'excused';
+      if(!cur||cur.status==='absent'||cur.status==='excused'||!!cur.naId){
+        const mk={status:st,by:me().uid,byName:nameU(prof()),at:Date.now(),naId:id};
+        if(k!=='absent'&&n.time)mk.time=n.time;
+        await R().child('attendance/'+n.eventId+'/'+n.uid).set(mk);
+        nlog(id,'auto-excuse',{kind:k,time:n.time||'',status:st});
       }
-    }else if(cur&&cur.status==='excused'&&cur.naId===id){
+    }else if(cur&&cur.naId===id){
       await R().child('attendance/'+n.eventId+'/'+n.uid).remove();
       nlog(id,'auto-unexcuse',{});
     }
@@ -391,6 +413,7 @@ function openReview(id,action){
   const ev=S.events[n.eventId],u=S.users[n.uid];
   $('rvInfo').innerHTML='<div><span>'+esc(t('c.member'))+'</span><b>'+esc(nameOf(n.uid))+(u?' ('+esc(u.class||'')+' '+esc(u.classNo||'')+')':'')+'</b></div>'
     +'<div><span>'+esc(t('na.event'))+'</span><b>'+(ev?esc(evLabel(ev)):esc(t('na.eventDeleted')))+'</b></div>'
+    +'<div><span>'+esc(t('na.kind'))+'</span><b>'+esc(t('na.kind.'+kindOf(n)))+(n.time?' '+esc(n.time):'')+'</b></div>'
     +'<div><span>'+esc(t('c.reason'))+'</span><b>'+esc(n.reason||'')+'</b></div>'
     +'<div><span>'+esc(t('c.submittedAt'))+'</span><b>'+esc(fmtTs(n.at))+'</b></div>';
   $('rvNote').value='';
@@ -416,9 +439,11 @@ function openHistory(id){
   $('histBody').innerHTML=entries.map(e=>{
     let extra='';
     if(e.d){
-      if(e.d.reason)extra=esc(e.d.reason);
-      else if(e.d.oldReason!==undefined&&e.d.newReason!==undefined)extra=esc(e.d.oldReason)+' → '+esc(e.d.newReason);
+      const kp=e.d.kind?t('na.kind.'+e.d.kind)+(e.d.time?' '+e.d.time:''):'';
+      if(e.d.reason)extra=(kp?esc(kp)+' · ':'')+esc(e.d.reason);
+      else if(e.d.oldReason!==undefined&&e.d.newReason!==undefined)extra=(kp?esc(kp)+' · ':'')+esc(e.d.oldReason)+' → '+esc(e.d.newReason);
       else if(e.d.note)extra=esc(e.d.note);
+      else if(kp)extra=esc(kp);
     }
     return '<div class="ti"><span class="tm">'+esc(fmtTs(e.at))+'</span><span class="tb"><b>'+esc(e.byName||'')+'</b> '+esc(t('log.'+e.action))+(extra?'<div class="td">'+extra+'</div>':'')+'</span></div>';
   }).join('')||'<p class="muted">'+esc(t('na.noHistory'))+'</p>';
@@ -589,6 +614,8 @@ function bindUI(){
   $('btnAllPresent').onclick=()=>bulk('present',false);
   $('btnAbsAll').onclick=()=>bulk('absent',true);
   $('btnCsv').onclick=exportCsv;
+  $('naKind').addEventListener('click',e=>{const b=e.target.closest('button[data-kind]');if(!b)return;naKind=b.dataset.kind;setKindUI('naKind',naKind,'naTimeWrap','naTimeLabel','naTime');});
+  $('rsKind').addEventListener('click',e=>{const b=e.target.closest('button[data-kind]');if(!b)return;rsKind=b.dataset.kind;setKindUI('rsKind',rsKind,'rsTimeWrap','rsTimeLabel','rsTime');});
   $('btnNaSubmit').onclick=submitNA;
   $('naEvent').onchange=()=>{S.naSel=$('naEvent').value;};
   $('naFilter').onchange=()=>{S.naFilter=$('naFilter').value;renderNA();};
