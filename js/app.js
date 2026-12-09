@@ -1,4 +1,4 @@
-/* js/app.js — Drama Portal v3.3: Excel namelist import (preview + upsert), template & export. */
+/* js/app.js — Drama Portal v3.4: admin/head are members too (own N/A + attendance + profile); responsive. */
 (function(){
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,7 +12,7 @@ const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>ymd(new Date());
 const STATS=['present','late','absent','excused'];
-const TABS={schedule:['admin','head','member'],attendance:['admin','head','member'],na:['admin','head','member'],members:['admin','head'],audit:['admin'],settings:['admin'],profile:['head','member']};
+const TABS={schedule:['admin','head','member'],attendance:['admin','head','member'],na:['admin','head','member'],members:['admin','head'],audit:['admin'],settings:['admin'],profile:['admin','head','member']};
 const DEFAULT_DEPTS={acting:{zh:'演員',en:'Acting',short:'ACT'},backstage:{zh:'後台',en:'Backstage',short:'BS'},lighting:{zh:'燈光',en:'Lighting',short:'LGT'},sound:{zh:'音響',en:'Sound',short:'SND'},props:{zh:'道具',en:'Props',short:'PRP'},costume:{zh:'服裝',en:'Costume',short:'CST'},makeup:{zh:'化妝',en:'Makeup',short:'MKU'},publicity:{zh:'宣傳',en:'Publicity',short:'PUB'}};
 const HK={
 '2026-01-01':{zh:'元旦',en:'New Year\u2019s Day'},'2026-02-17':{zh:'農曆年初一',en:'Lunar New Year\u2019s Day'},'2026-02-18':{zh:'農曆年初二',en:'Second day of LNY'},'2026-02-19':{zh:'農曆年初三',en:'Third day of LNY'},'2026-04-03':{zh:'耶穌受難節',en:'Good Friday'},'2026-04-04':{zh:'耶穌受難節翌日',en:'Day after Good Friday'},'2026-04-06':{zh:'復活節星期一',en:'Easter Monday'},'2026-04-07':{zh:'清明節翌日（補假）',en:'Ching Ming in lieu'},'2026-05-01':{zh:'勞動節',en:'Labour Day'},'2026-05-25':{zh:'佛誕翌日',en:'Day after Buddha\u2019s Birthday'},'2026-06-19':{zh:'端午節',en:'Tuen Ng Festival'},'2026-07-01':{zh:'特區成立紀念日',en:'HKSAR Establishment Day'},'2026-09-26':{zh:'中秋節翌日',en:'Day after Mid-Autumn'},'2026-10-01':{zh:'國慶日',en:'National Day'},'2026-10-19':{zh:'重陽節翌日',en:'Day after Chung Yeung'},'2026-12-25':{zh:'聖誕節',en:'Christmas Day'},'2026-12-26':{zh:'聖誕節翌日',en:'Boxing Day'},
@@ -27,11 +27,11 @@ classNo:['classno','classnumber','班號','班号','學號','学号'],
 department:['department','dept','組別','组别','部門','部门'],
 role:['role','角色','權限','权限']
 };
-const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',naFilter:'all',naSel:'',memQ:'',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
+const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',attView:'manage',naView:'all',naFilter:'all',naSel:'',memQ:'',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
 let evEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,naKind='absent',rsKind='absent',impRows=[],wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
 const ENV={};
 
-const mq=window.matchMedia('(max-width:760px)');
+const mq=window.matchMedia('(max-width:1024px)');
 S.compact=mq.matches;
 const onMq=()=>{S.compact=mq.matches;if(S.tab==='schedule')renderSchedule();};
 if(mq.addEventListener)mq.addEventListener('change',onMq);else if(mq.addListener)mq.addListener(onMq);
@@ -83,7 +83,7 @@ function setKindUI(segId,kind,wrapId,labelId,inputId){
   $(labelId).textContent=t(key);
   if(kind==='absent')$(inputId).value='';
 }
-function canReview(n){const u=S.users[n.uid];return role()==='admin'||(role()==='head'&&u&&u.department===prof().department);}
+function canReview(n){const u=S.users[n.uid];return role()==='admin'||(role()==='head'&&n.uid!==me().uid&&u&&u.department===prof().department);}
 function dayMarkName(m){if(!m)return'';return m.label||(I18N.lang==='zh'?m.zh:m.en)||'';}
 function log(kind,action,target,d){try{R().child('audit').push({at:Date.now(),by:me().uid,byName:nameU(prof()),kind,action,target:target||'',d:d||{},env:Object.assign({},ENV)}).catch(()=>{});}catch(e){}}
 function nlog(nid,action,d){try{R().child('naLog/'+nid).push({at:Date.now(),by:me().uid,byName:nameU(prof()),action,d:d||{},env:Object.assign({},ENV)}).catch(()=>{});}catch(e){}}
@@ -139,12 +139,32 @@ function syncAdmin(){
 }
 
 function showTab(name){S.tab=name;document.querySelectorAll('.rail button[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));document.querySelectorAll('.tabpanel').forEach(p=>p.classList.toggle('on',p.id==='tab-'+name));refresh();}
+function syncAttView(){
+  const r=role();
+  $('attView').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.view===S.attView));
+  $('attManage').hidden=!(r!=='member'&&S.attView==='manage');
+  $('attMy').hidden=!(r==='member'||S.attView==='my');
+}
+function syncNaView(){
+  const r=role();
+  $('naView').querySelectorAll('button').forEach(b=>{
+    const v=b.dataset.view;
+    b.hidden=(v==='dept'&&r!=='head')||(v==='all'&&r!=='admin');
+    b.classList.toggle('on',v===S.naView);
+  });
+}
 function applyRoleUI(){
   const r=role();
   document.querySelectorAll('.rail button[data-tab]').forEach(b=>{b.hidden=TABS[b.dataset.tab].indexOf(r)<0;});
-  $('attManage').hidden=r==='member';
-  $('attMy').hidden=r!=='member';
-  $('naSubmitCard').hidden=r!=='member';
+  if(r==='member'){S.attView='my';S.naView='my';}
+  else{
+    if(S.attView!=='manage'&&S.attView!=='my')S.attView='manage';
+    if(r==='head'&&S.naView==='all')S.naView='dept';
+    if(r==='admin'&&S.naView==='dept')S.naView='all';
+    if(S.naView!=='my'&&S.naView!=='dept'&&S.naView!=='all')S.naView=r==='admin'?'all':'dept';
+  }
+  $('attViewWrap').hidden=r==='member';
+  $('naViewWrap').hidden=r==='member';
   $('btnAddEvent').hidden=r!=='admin';
   $('btnAddMember').hidden=r!=='admin';
   $('btnImport').hidden=r!=='admin';
@@ -157,7 +177,7 @@ function applyRoleUI(){
   if(r==='head')$('attHeadNote').textContent=t('at.headNote',{dept:deptName(prof().department)});
   S.naFilter=r==='admin'?'pending':'all';$('naFilter').value=S.naFilter;
   if(TABS[S.tab].indexOf(r)<0)S.tab='schedule';
-  syncAdmin();
+  syncAttView();syncNaView();syncAdmin();
   showTab(S.tab);
 }
 function refresh(){
@@ -207,7 +227,7 @@ function renderSchedule(){
     let acts='';
     if(r==='admin')acts+='<button class="btn ghost mini" data-act="edit" data-id="'+id+'">'+esc(t('c.edit'))+'</button><button class="btn warn mini" data-act="arch" data-id="'+id+'">'+esc(t('sc.archive'))+'</button>';
     if(r==='admin'||(r==='head'&&mine))acts+='<button class="btn mini" data-act="attend" data-id="'+id+'">'+esc(t('sc.attend'))+'</button>';
-    if(r==='member'&&mine&&ev.date>=today()&&!myNA(id))acts+='<button class="btn ghost mini" data-act="na" data-id="'+id+'">'+esc(t('sc.requestNA'))+'</button>';
+    if(mine&&ev.date>=today()&&!myNA(id))acts+='<button class="btn ghost mini" data-act="na" data-id="'+id+'">'+esc(t('sc.requestNA'))+'</button>';
     return '<div class="day-item"><div class="top"><b>'+esc(ev.title)+'</b><span class="chip">'+esc(t('sc.type.'+(ev.type||'rehearsal')))+'</span>'
       +(evTime(ev)?'<span class="mono muted small">'+esc(evTime(ev))+'</span>':'')+'</div>'
       +'<div class="meta"><span class="chip">'+esc(evDeptShort(ev))+'</span>'+(ev.location?'<span class="chip">'+esc(ev.location)+'</span>':'')+'</div>'
@@ -262,10 +282,10 @@ function pickEvent(){
 function attRoster(){
   const ev=S.events[S.attEvent];if(!ev)return[];
   const dept=role()==='head'?prof().department:S.attDept;
-  return Object.entries(S.users).filter(([uid,u])=>u.role!=='admin'&&!u.revoked&&targets(ev,u.department)&&(dept==='all'||u.department===dept)).sort(cmpUser);
+  return Object.entries(S.users).filter(([uid,u])=>!u.revoked&&targets(ev,u.department)&&(dept==='all'||u.department===dept)).sort(cmpUser);
 }
 function renderAttendance(){
-  if(role()==='member'){renderMyAttendance();return;}
+  if(role()==='member'||S.attView==='my'){renderMyAttendance();return;}
   pickEvent();
   const sel=$('attEvent'),list=sortedEvents(true);
   sel.innerHTML=list.map(([id,e])=>'<option value="'+esc(id)+'">'+esc(evLabel(e))+'</option>').join('')||'<option value="">'+esc(t('at.noEvent'))+'</option>';
@@ -320,25 +340,24 @@ function exportCsv(){
 }
 
 function renderNA(){
-  const r=role();
-  $('naListTitle').textContent=t(r==='member'?'na.myTitle':r==='head'?'na.deptTitle':'na.allTitle');
-  if(r==='member'){
-    const list=sortedEvents(false).filter(([id,ev])=>ev.date>=today()&&targets(ev,prof().department)&&!myNA(id));
-    $('naEvent').innerHTML=list.map(([id,ev])=>'<option value="'+esc(id)+'">'+esc(evLabel(ev))+'</option>').join('')||'<option value="">'+esc(t('na.noUpcoming'))+'</option>';
-    if(S.naSel&&list.some(([id])=>id===S.naSel))$('naEvent').value=S.naSel;else S.naSel=$('naEvent').value;
-  }
+  const r=role(),view=S.naView;
+  $('naListTitle').textContent=t(view==='my'?'na.myTitle':view==='dept'?'na.deptTitle':'na.allTitle');
+  const evList=sortedEvents(false).filter(([id,ev])=>ev.date>=today()&&targets(ev,prof().department)&&!myNA(id));
+  $('naEvent').innerHTML=evList.map(([id,ev])=>'<option value="'+esc(id)+'">'+esc(evLabel(ev))+'</option>').join('')||'<option value="">'+esc(t('na.noUpcoming'))+'</option>';
+  if(S.naSel&&evList.some(([id])=>id===S.naSel))$('naEvent').value=S.naSel;else S.naSel=$('naEvent').value;
   let list=Object.entries(S.na);
-  if(r==='member')list=list.filter(([id,n])=>n.uid===me().uid);
-  else if(r==='head')list=list.filter(([id,n])=>{const u=S.users[n.uid];return u&&u.department===prof().department;});
+  if(view==='my')list=list.filter(([id,n])=>n.uid===me().uid);
+  else if(view==='dept')list=list.filter(([id,n])=>{const u=S.users[n.uid];return u&&u.department===prof().department;});
   if(r!=='member'&&S.naFilter!=='all')list=list.filter(([id,n])=>n.status===S.naFilter);
   list.sort((a,b)=>(b[1].at||0)-(a[1].at||0));
-  const cols=r==='member'?['na.event','na.kind','c.reason','c.status','c.submittedAt','c.actions']:['c.member','na.event','na.kind','c.reason','c.status','c.submittedAt','c.reviewedBy'].concat(r==='admin'||r==='head'?['c.actions']:[]);
+  const mineView=view==='my';
+  const cols=mineView?['na.event','na.kind','c.reason','c.status','c.submittedAt','c.actions']:['c.member','na.event','na.kind','c.reason','c.status','c.submittedAt','c.reviewedBy','c.actions'];
   $('naHead').innerHTML='<tr>'+cols.map(k=>'<th>'+esc(t(k))+'</th>').join('')+'</tr>';
   $('naBody').innerHTML=list.map(([id,n])=>{
-    const ev=S.events[n.eventId],u=S.users[n.uid],canR=canReview(n);
+    const ev=S.events[n.eventId],u=S.users[n.uid],canR=canReview(n),mine=n.uid===me().uid;
     const evCell=ev?'<b>'+esc(ev.title)+'</b><div class="muted small mono">'+esc(ev.date)+(ev.start?' '+esc(ev.start):'')+'</div>':esc(t('na.eventDeleted'));
     let acts='';
-    if(r==='member'){
+    if(mine){
       if(n.status==='pending'||n.status==='approved')acts+='<button class="btn bad mini" data-act="withdraw" data-id="'+esc(id)+'">'+esc(t('c.withdraw'))+'</button> ';
       if(n.status==='rejected')acts+='<button class="btn mini" data-act="resubmit" data-id="'+esc(id)+'">'+esc(t('na.resubmit'))+'</button> ';
     }
@@ -349,9 +368,9 @@ function renderNA(){
       else if(n.status==='withdrawn')acts+='<button class="btn warn mini" data-act="reopen" data-id="'+esc(id)+'">'+esc(t('na.reopen'))+'</button> ';
     }
     acts+='<button class="btn ghost mini" data-act="hist" data-id="'+esc(id)+'">'+esc(t('na.history'))+'</button>';
-    if(r==='member')return '<tr><td>'+evCell+'</td><td>'+kindChip(n)+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td>'+acts+'</td></tr>';
+    if(mineView)return '<tr><td>'+evCell+'</td><td>'+kindChip(n)+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td>'+acts+'</td></tr>';
     const rev=n.reviewedByName?esc(n.reviewedByName)+' · '+esc(fmtTs(n.reviewedAt))+(n.reviewNote?'<div class="muted small">'+esc(n.reviewNote)+'</div>':''):'—';
-    return '<tr><td><b>'+esc(nameOf(n.uid))+'</b>'+(u?'<div class="muted small mono">'+esc(u.class||'')+' '+esc(u.classNo||'')+'</div>':'')+'</td><td>'+evCell+'</td><td>'+kindChip(n)+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td class="muted small">'+rev+'</td>'+((r==='admin'||r==='head')?'<td>'+acts+'</td>':'')+'</tr>';
+    return '<tr><td><b>'+esc(nameOf(n.uid))+'</b>'+(u?'<div class="muted small mono">'+esc(u.class||'')+' '+esc(u.classNo||'')+'</div>':'')+'</td><td>'+evCell+'</td><td>'+kindChip(n)+'</td><td>'+esc(n.reason||'')+'</td><td>'+statusPill(n.status)+'</td><td class="muted small">'+esc(fmtTs(n.at))+'</td><td class="muted small">'+rev+'</td><td>'+acts+'</td></tr>';
   }).join('')||emptyRow(cols.length,'na.none');
 }
 async function submitNA(){
@@ -548,7 +567,6 @@ async function deleteMember(key){
   }catch(x){fail(x);}
 }
 
-/* ---------- Excel namelist import / template / export ---------- */
 const normKey=s=>String(s||'').trim().toLowerCase().replace(/[\s_\-\.]/g,'');
 function parseRole(v){
   const s=String(v||'').trim().toLowerCase();
@@ -768,11 +786,12 @@ function bindUI(){
     const id=b.dataset.id,act=b.dataset.act;
     if(act==='edit')openEventModal(id);
     else if(act==='arch')archiveEvent(id);
-    else if(act==='attend'){S.attEvent=id;S.attDept='all';showTab('attendance');}
+    else if(act==='attend'){S.attEvent=id;S.attDept='all';S.attView='manage';syncAttView();showTab('attendance');}
     else if(act==='na'){S.naSel=id;showTab('na');}
   });
   $('evAll').onchange=()=>{$('evDepts').querySelectorAll('input').forEach(c=>{c.disabled=$('evAll').checked;});};
   $('evSave').onclick=saveEvent;
+  $('attView').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;S.attView=b.dataset.view;syncAttView();renderAttendance();});
   $('attEvent').onchange=()=>{S.attEvent=$('attEvent').value;S.attDept='all';renderAttendance();};
   $('attDept').onchange=()=>{S.attDept=$('attDept').value;renderAttendance();};
   $('rosterBody').addEventListener('click',e=>{const b=e.target.closest('button[data-st]');if(b)mark(b.dataset.uid,b.dataset.st);});
@@ -781,6 +800,7 @@ function bindUI(){
   $('btnCsv').onclick=exportCsv;
   $('naKind').addEventListener('click',e=>{const b=e.target.closest('button[data-kind]');if(!b)return;naKind=b.dataset.kind;setKindUI('naKind',naKind,'naTimeWrap','naTimeLabel','naTime');});
   $('rsKind').addEventListener('click',e=>{const b=e.target.closest('button[data-kind]');if(!b)return;rsKind=b.dataset.kind;setKindUI('rsKind',rsKind,'rsTimeWrap','rsTimeLabel','rsTime');});
+  $('naView').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b||b.hidden)return;S.naView=b.dataset.view;syncNaView();renderNA();});
   $('btnNaSubmit').onclick=submitNA;
   $('naEvent').onchange=()=>{S.naSel=$('naEvent').value;};
   $('naFilter').onchange=()=>{S.naFilter=$('naFilter').value;renderNA();};
