@@ -104,6 +104,19 @@
         <h3 data-i18n="na.submitTitle"></h3>
         <div class="g">
           <div style="grid-column:1/-1"><label data-i18n="na.event"></label><select id="naEvent"></select></div>
+          <div style="grid-column:1/-1">
+            <label data-i18n="na.kind"></label>
+            <div class="seg kind" id="naKind">
+              <button type="button" data-kind="absent" class="on" data-i18n="na.kind.absent"></button>
+              <button type="button" data-kind="late" data-i18n="na.kind.late"></button>
+              <button type="button" data-kind="early" data-i18n="na.kind.early"></button>
+            </div>
+            <p class="muted small" style="margin-top:6px" data-i18n="na.kindHint"></p>
+          </div>
+          <div style="grid-column:1/-1" id="naTimeWrap" hidden>
+            <label id="naTimeLabel" data-i18n="na.time.arrive"></label>
+            <input id="naTime" type="time">
+          </div>
           <div style="grid-column:1/-1"><label data-i18n="c.reason"></label><textarea id="naReason" data-ph="na.reasonPh"></textarea></div>
         </div>
         <div class="row" style="margin-top:12px"><button class="btn" id="btnNaSubmit" type="button" data-i18n="na.submit"></button></div>
@@ -264,7 +277,17 @@
 <div class="scrim" id="rsModal"><div class="modal">
   <div class="row"><h3 style="margin:0" data-i18n="na.resubmitTitle"></h3><span class="spacer"></span><button class="iconbtn" type="button" data-close>✕</button></div>
   <div class="sum" id="rsInfo"></div>
-  <label data-i18n="na.newReason"></label><textarea id="rsReason"></textarea>
+  <label data-i18n="na.kind"></label>
+  <div class="seg kind" id="rsKind">
+    <button type="button" data-kind="absent" data-i18n="na.kind.absent"></button>
+    <button type="button" data-kind="late" data-i18n="na.kind.late"></button>
+    <button type="button" data-kind="early" data-i18n="na.kind.early"></button>
+  </div>
+  <div id="rsTimeWrap" hidden style="margin-top:10px">
+    <label id="rsTimeLabel" data-i18n="na.time.arrive"></label>
+    <input id="rsTime" type="time">
+  </div>
+  <label data-i18n="na.newReason" style="margin-top:10px"></label><textarea id="rsReason"></textarea>
   <p class="muted small" style="margin-top:8px" data-i18n="na.resubmitHint"></p>
   <div class="row" style="margin-top:12px">
     <button class="btn" id="rsSave" type="button" data-i18n="na.submit"></button>
