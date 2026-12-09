@@ -1,0 +1,51 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "drama": {
+      "whitelist": {
+        ".read": "auth != null && root.child('drama/users').child(auth.uid).child('role').val() === 'admin'",
+        ".write": "auth != null && root.child('drama/users').child(auth.uid).child('role').val() === 'admin'",
+        "$key": {
+          ".read": "auth != null && $key === auth.token.email.toLowerCase().replace('.', ',')",
+          ".validate": "newData.hasChildren(['email', 'role']) && (newData.child('role').val() === 'admin' || newData.child('role').val() === 'head' || newData.child('role').val() === 'member')"
+        }
+      },
+      "users": {
+        ".read": "auth != null",
+        ".indexOn": ["email", "department"],
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || root.child('drama/users').child(auth.uid).child('role').val() === 'admin')",
+          ".validate": "newData.hasChildren(['email', 'role']) && newData.child('role').val() === root.child('drama/whitelist').child(newData.child('email').val().toLowerCase().replace('.', ',')).child('role').val()"
+        }
+      },
+      "events": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('drama/users').child(auth.uid).child('role').val() === 'admin'",
+        "$eid": { ".validate": "newData.hasChildren(['title', 'date'])" }
+      },
+      "attendance": {
+        ".read": "auth != null",
+        "$eid": {
+          ".write": "auth != null && root.child('drama/users').child(auth.uid).child('role').val() === 'admin'",
+          "$uid": {
+            ".write": "auth != null && (root.child('drama/users').child(auth.uid).child('role').val() === 'admin' || (root.child('drama/users').child(auth.uid).child('role').val() === 'head' && root.child('drama/users').child($uid).child('department').val() === root.child('drama/users').child(auth.uid).child('department').val()))",
+            ".validate": "newData.hasChild('status')"
+          }
+        }
+      },
+      "na": {
+        ".read": "auth != null",
+        ".indexOn": ["uid", "eventId", "status"],
+        "$nid": {
+          ".write": "auth != null && (root.child('drama/users').child(auth.uid).child('role').val() === 'admin' || (!data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending') || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid && data.child('status').val() === 'pending'))",
+          ".validate": "newData.hasChildren(['uid', 'eventId', 'status'])"
+        }
+      },
+      "settings": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('drama/users').child(auth.uid).child('role').val() === 'admin'"
+      }
+    }
+  }
+}
