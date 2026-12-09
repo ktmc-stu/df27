@@ -1,4 +1,4 @@
-/* js/app.js — Drama Portal v3.4: admin/head are members too (own N/A + attendance + profile); responsive. */
+/* js/app.js — Drama Portal v3.5: reusable event presets with auto-apply on new events. */
 (function(){
 const t=(k,v)=>window.I18N?I18N.t(k,v):k;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,8 +27,8 @@ classNo:['classno','classnumber','班號','班号','學號','学号'],
 department:['department','dept','組別','组别','部門','部门'],
 role:['role','角色','權限','权限']
 };
-const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',attView:'manage',naView:'all',naFilter:'all',naSel:'',memQ:'',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
-let evEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,naKind='absent',rsKind='absent',impRows=[],wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
+const S={users:{},wl:{},events:{},att:{},na:{},naLog:{},audit:{},depts:{},days:{},presets:{},tab:'schedule',calY:0,calM:0,sel:today(),attEvent:'',attDept:'all',attView:'manage',naView:'all',naFilter:'all',naSel:'',memQ:'',auditKind:'all',auditQ:'',compact:false,ready:false,hkSeeded:false};
+let evEdit=null,evPresetSel='',psEdit=null,mbEdit=null,mbSelf=false,rvId=null,rvAction='approved',rsId=null,naKind='absent',rsKind='absent',impRows=[],wlRef=null,auditRef=null,toastTimer=null,attached=false,bound=false;
 const ENV={};
 
 const mq=window.matchMedia('(max-width:1024px)');
@@ -89,12 +89,16 @@ function log(kind,action,target,d){try{R().child('audit').push({at:Date.now(),by
 function nlog(nid,action,d){try{R().child('naLog/'+nid).push({at:Date.now(),by:me().uid,byName:nameU(prof()),action,d:d||{},env:Object.assign({},ENV)}).catch(()=>{});}catch(e){}}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 function openModal(id){$(id).classList.add('on');}
+function closeModal(id){$(id).classList.remove('on');}
 function closeModals(){document.querySelectorAll('.scrim').forEach(s=>s.classList.remove('on'));}
 function closeRail(){$('rail').classList.remove('open');$('railScrim').classList.remove('on');}
 function emptyRow(cols,key){return '<tr><td colspan="'+cols+'" class="muted" style="text-align:center;padding:26px">'+esc(t(key))+'</td></tr>';}
 function sumHtml(cnt,total){return '<span class="ab">'+esc(t('c.total'))+' <i>'+total+'</i></span><span class="ab p">'+esc(t('c.present'))+' <i>'+cnt.present+'</i></span><span class="ab l">'+esc(t('c.late'))+' <i>'+cnt.late+'</i></span><span class="ab a">'+esc(t('c.absent'))+' <i>'+cnt.absent+'</i></span><span class="ab e">'+esc(t('c.excused'))+' <i>'+cnt.excused+'</i></span><span class="ab">'+esc(t('c.unmarked'))+' <i>'+cnt.unmarked+'</i></span>';}
 function countStatus(list,get){const cnt={present:0,late:0,absent:0,excused:0,unmarked:0};list.forEach(x=>{const s=get(x);cnt[s&&cnt[s]!==undefined?s:'unmarked']++;});return cnt;}
 function statusPill(s){return s?'<span class="ust '+esc(s)+'">'+esc(t('c.'+s))+'</span>':'<span class="ab">'+esc(t('c.unmarked'))+'</span>';}
+function deptChecks(container,departments,all){
+  $(container).innerHTML=Object.entries(S.depts).map(([d,v])=>'<label class="check"><input type="checkbox" value="'+esc(d)+'"'+(!all&&departments&&departments[d]?' checked':'')+(all?' disabled':'')+'><span>'+esc(I18N.lang==='zh'?v.zh:v.en)+'</span></label>').join('');
+}
 
 function attach(){
   if(attached)return;attached=true;
@@ -103,6 +107,7 @@ function attach(){
     S.depts=s.val()||{};refresh();
   },()=>{});
   R().child('settings/days').on('value',s=>{S.days=s.val()||{};refresh();},()=>{});
+  R().child('settings/presets').on('value',s=>{S.presets=s.val()||{};refresh();},()=>{});
   R().child('users').on('value',s=>{S.users=s.val()||{};refresh();},()=>{});
   R().child('events').on('value',s=>{S.events=s.val()||{};refresh();},()=>{});
   R().child('attendance').on('value',s=>{S.att=s.val()||{};refresh();},()=>{});
@@ -111,7 +116,7 @@ function attach(){
 }
 function detach(){
   if(!attached)return;attached=false;
-  ['settings/departments','settings/days','users','events','attendance','na','naLog'].forEach(p=>{try{R().child(p).off();}catch(e){}});
+  ['settings/departments','settings/days','settings/presets','users','events','attendance','na','naLog'].forEach(p=>{try{R().child(p).off();}catch(e){}});
   if(wlRef){try{wlRef.off();}catch(e){}wlRef=null;}
   if(auditRef){try{auditRef.off();}catch(e){}auditRef=null;}
   S.ready=false;S.hkSeeded=false;
@@ -235,6 +240,90 @@ function renderSchedule(){
       +(acts?'<div class="acts">'+acts+'</div>':'')+'</div>';
   }).join('')||'<p class="muted" style="padding:10px 0">'+esc(t('sc.none'))+'</p>';
 }
+
+/* ---------- event presets ---------- */
+function presetSorted(){return Object.entries(S.presets).sort((a,b)=>((b[1].def?1:0)-(a[1].def?1:0))||((b[1].use||0)-(a[1].use||0))||String(a[1].name||'').localeCompare(String(b[1].name||'')));}
+function renderPresetOptions(){
+  $('evPreset').innerHTML='<option value="">'+esc(t('ev.blank'))+'</option>'+presetSorted().map(([id,p])=>'<option value="'+esc(id)+'">'+(p.def?'★ ':'')+esc(p.name||'')+'</option>').join('');
+  $('evPreset').value=evPresetSel&&S.presets[evPresetSel]?evPresetSel:'';
+}
+function applyPreset(id){
+  const p=S.presets[id];if(!p)return;
+  $('evTitle').value=p.title||'';$('evType').value=p.type||'rehearsal';
+  $('evStart').value=p.start||'';$('evEnd').value=p.end||'';
+  $('evLoc').value=p.location||'';$('evNotes').value=p.notes||'';
+  const all=p.departments==='all';
+  $('evAll').checked=all;
+  deptChecks('evDepts',p.departments,all);
+  $('evErr').textContent='';
+}
+function readEventForm(){
+  let departments;
+  if($('evAll').checked)departments='all';
+  else{departments={};$('evDepts').querySelectorAll('input:checked').forEach(c=>{departments[c.value]=true;});}
+  return {title:$('evTitle').value.trim(),type:$('evType').value,start:$('evStart').value||'',end:$('evEnd').value||'',location:$('evLoc').value.trim(),departments,notes:$('evNotes').value.trim()};
+}
+function openPresetModal(id,fromForm){
+  psEdit=id||null;
+  const p=id?S.presets[id]:null;
+  const src=fromForm?readEventForm():p;
+  $('psModalTitle').textContent=t(id?'ev.psEdit':'ev.psAdd');
+  $('psName').value=p?(p.name||''):(fromForm?($('evTitle').value.trim()||''):'');
+  $('psDef').checked=p?!!p.def:false;
+  $('psTitle').value=src?(src.title||''):'';
+  $('psType').value=src?(src.type||'rehearsal'):'rehearsal';
+  $('psStart').value=src?(src.start||''):'';$('psEnd').value=src?(src.end||''):'';
+  $('psLoc').value=src?(src.location||''):'';$('psNotes').value=src?(src.notes||''):'';
+  const all=!src||!src.departments||src.departments==='all';
+  $('psAll').checked=all;
+  deptChecks('psDepts',src&&src.departments,all);
+  $('psDelete').hidden=!id;
+  $('psErr').textContent='';
+  openModal('presetModal');
+}
+async function savePreset(){
+  const name=$('psName').value.trim();
+  if(!name){$('psErr').textContent=t('ev.psNeedName');return;}
+  let departments;
+  if($('psAll').checked)departments='all';
+  else{departments={};$('psDepts').querySelectorAll('input:checked').forEach(c=>{departments[c.value]=true;});
+    if(!Object.keys(departments).length){$('psErr').textContent=t('sc.needDept');return;}}
+  const old=psEdit?S.presets[psEdit]:null;
+  const data={name,title:$('psTitle').value.trim(),type:$('psType').value,start:$('psStart').value||'',end:$('psEnd').value||'',location:$('psLoc').value.trim(),departments,notes:$('psNotes').value.trim(),def:$('psDef').checked,use:(old&&old.use)||0,at:(old&&old.at)||Date.now(),by:me().uid};
+  try{
+    const clear={};
+    if(data.def)Object.entries(S.presets).forEach(([pid,p])=>{if(p.def&&pid!==psEdit)clear['settings/presets/'+pid+'/def']=false;});
+    let id=psEdit;
+    if(id){clear['settings/presets/'+id]=data;await R().update(clear);}
+    else{const ref=await R().child('settings/presets').push(data);id=ref.key;if(Object.keys(clear).length)await R().update(clear);}
+    log('event',psEdit?'preset-edit':'preset-add',id,{name});
+    toast(t('ev.psSaved'));
+    closeModal('presetModal');
+    if($('eventModal').classList.contains('on')){
+      evPresetSel=id;renderPresetOptions();
+      const h=$('evPresetHint');h.hidden=false;h.textContent=t('ev.applied',{name});
+    }
+  }catch(x){fail(x);}
+}
+async function deletePreset(id){
+  const p=S.presets[id];if(!p)return;
+  if(!confirm(t('ev.psDelQ')))return;
+  try{
+    await R().child('settings/presets/'+id).remove();
+    log('event','preset-remove',id,{name:p.name});
+    toast(t('ev.psDeleted'));
+    closeModal('presetModal');
+    if(evPresetSel===id){evPresetSel='';if($('eventModal').classList.contains('on')){renderPresetOptions();$('evPresetHint').hidden=true;}}
+  }catch(x){fail(x);}
+}
+async function toggleDefaultPreset(id){
+  const p=S.presets[id];if(!p)return;
+  const upd={};
+  if(p.def)upd['settings/presets/'+id+'/def']=false;
+  else{Object.entries(S.presets).forEach(([pid,q])=>{if(q.def)upd['settings/presets/'+pid+'/def']=false;});upd['settings/presets/'+id+'/def']=true;}
+  try{await R().update(upd);log('event','preset-default',id,{name:p.name,def:!p.def});toast(t('ev.psDefault'));}catch(x){fail(x);}
+}
+
 function openEventModal(id){
   evEdit=id;const ev=id?S.events[id]:null;
   $('evModalTitle').textContent=t(ev?'sc.edit':'sc.add');
@@ -243,8 +332,18 @@ function openEventModal(id){
   $('evLoc').value=ev?(ev.location||''):'';$('evNotes').value=ev?(ev.notes||''):'';
   const all=!ev||ev.departments==='all';
   $('evAll').checked=all;
-  $('evDepts').innerHTML=Object.entries(S.depts).map(([d,v])=>'<label class="check"><input type="checkbox" value="'+esc(d)+'"'+(!all&&ev.departments[d]?' checked':'')+(all?' disabled':'')+'><span>'+esc(I18N.lang==='zh'?v.zh:v.en)+'</span></label>').join('');
-  $('evErr').textContent='';openModal('eventModal');
+  deptChecks('evDepts',ev&&ev.departments,all);
+  $('evErr').textContent='';
+  renderPresetOptions();
+  const hint=$('evPresetHint');
+  if(!id){
+    const def=Object.entries(S.presets).find(([pid,p])=>p.def);
+    let last=null;try{last=localStorage.getItem('dramaLastPreset');}catch(e){}
+    const pick=def?def[0]:(last&&S.presets[last]?last:null);
+    if(pick){evPresetSel=pick;$('evPreset').value=pick;applyPreset(pick);hint.hidden=false;hint.textContent=t('ev.applied',{name:S.presets[pick].name});}
+    else{evPresetSel='';$('evPreset').value='';hint.hidden=true;}
+  }else{evPresetSel='';$('evPreset').value='';hint.hidden=true;}
+  openModal('eventModal');
 }
 async function saveEvent(){
   const title=$('evTitle').value.trim(),date=$('evDate').value;
@@ -258,6 +357,10 @@ async function saveEvent(){
   try{
     if(evEdit){await R().child('events/'+evEdit).update(data);log('event','event-edit',evEdit,{title,date});}
     else{const ref=await R().child('events').push(data);log('event','event-add',ref.key,{title,date});}
+    if(evPresetSel&&S.presets[evPresetSel]){
+      try{localStorage.setItem('dramaLastPreset',evPresetSel);}catch(e){}
+      R().child('settings/presets/'+evPresetSel+'/use').set((S.presets[evPresetSel].use||0)+1).catch(()=>{});
+    }
     toast(t('c.saved'));closeModals();S.sel=date;refresh();
   }catch(x){fail(x);}
 }
@@ -734,6 +837,14 @@ function renderAudit(){
 }
 function renderSettings(){
   $('deptList').innerHTML=Object.entries(S.depts).map(([d,v])=>'<div class="hit"><b>'+esc(v.zh)+'</b><span class="muted">'+esc(v.en)+'</span><span class="chip">'+esc(d)+'</span><span class="spacer"></span><button class="btn bad mini" data-ddel="'+esc(d)+'">'+esc(t('c.delete'))+'</button></div>').join('')||'<p class="muted">'+esc(t('c.noData'))+'</p>';
+  $('presetList').innerHTML=presetSorted().map(([id,p])=>{
+    const chips='<span class="chip">'+esc(t('sc.type.'+(p.type||'rehearsal')))+'</span>'
+      +(p.start?'<span class="chip mono">'+esc(p.start+(p.end?'–'+p.end:''))+'</span>':'')
+      +'<span class="chip">'+esc(p.departments==='all'?t('sc.allDpt'):Object.keys(p.departments||{}).map(deptShort).join('+'))+'</span>'
+      +(p.location?'<span class="chip">'+esc(p.location)+'</span>':'')
+      +'<span class="chip">'+esc(t('ev.psUse',{n:p.use||0}))+'</span>';
+    return '<div class="hit ps-row"><button class="ps-star'+(p.def?' on':'')+'" data-psdef="'+esc(id)+'" title="'+esc(t(p.def?'ev.psUnstar':'ev.psStar'))+'">'+(p.def?'★':'☆')+'</button><b>'+esc(p.name||'')+'</b><span class="chips">'+chips+'</span><span class="spacer"></span><button class="btn ghost mini" data-psedit="'+esc(id)+'">'+esc(t('c.edit'))+'</button><button class="btn bad mini" data-psdel="'+esc(id)+'">'+esc(t('c.delete'))+'</button></div>';
+  }).join('')||'<p class="muted">'+esc(t('ev.psNone'))+'</p>';
   const hkDays=Object.values(S.days).filter(m=>m&&m.type==='hk').length;
   $('hkCount').textContent=t('sc.hkCount',{n:hkDays});
   const arch=Object.entries(S.events).filter(([id,e])=>e.archived).sort((a,b)=>evKey(b[1]).localeCompare(evKey(a[1])));
@@ -791,6 +902,28 @@ function bindUI(){
   });
   $('evAll').onchange=()=>{$('evDepts').querySelectorAll('input').forEach(c=>{c.disabled=$('evAll').checked;});};
   $('evSave').onclick=saveEvent;
+  $('evPreset').onchange=()=>{
+    const id=$('evPreset').value;evPresetSel=id;
+    const hint=$('evPresetHint');
+    if(id&&S.presets[id]){applyPreset(id);hint.hidden=false;hint.textContent=t('ev.applied',{name:S.presets[id].name});}
+    else{
+      $('evTitle').value='';$('evType').value='rehearsal';$('evStart').value='';$('evEnd').value='';$('evLoc').value='';$('evNotes').value='';
+      $('evAll').checked=true;$('evDepts').querySelectorAll('input').forEach(c=>{c.checked=false;c.disabled=true;});
+      hint.hidden=true;
+    }
+  };
+  $('evPresetSave').onclick=()=>openPresetModal(null,true);
+  $('evPresetManage').onclick=()=>{closeModals();showTab('settings');const c=$('presetCard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});};
+  $('btnAddPreset').onclick=()=>openPresetModal(null,false);
+  $('psAll').onchange=()=>{$('psDepts').querySelectorAll('input').forEach(c=>{c.disabled=$('psAll').checked;});};
+  $('psSave').onclick=savePreset;
+  $('psDelete').onclick=()=>{if(psEdit)deletePreset(psEdit);};
+  $('presetList').addEventListener('click',e=>{
+    const st=e.target.closest('button[data-psdef]'),ed=e.target.closest('button[data-psedit]'),del=e.target.closest('button[data-psdel]');
+    if(st)toggleDefaultPreset(st.dataset.psdef);
+    else if(ed)openPresetModal(ed.dataset.psedit,false);
+    else if(del)deletePreset(del.dataset.psdel);
+  });
   $('attView').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;S.attView=b.dataset.view;syncAttView();renderAttendance();});
   $('attEvent').onchange=()=>{S.attEvent=$('attEvent').value;S.attDept='all';renderAttendance();};
   $('attDept').onchange=()=>{S.attDept=$('attDept').value;renderAttendance();};
@@ -851,13 +984,15 @@ function bindUI(){
   $('archList').addEventListener('click',e=>{const b=e.target.closest('button[data-restore]');if(b)restoreEvent(b.dataset.restore);});
   $('btnBackup').onclick=()=>{R().once('value').then(s=>{dl(new Blob([JSON.stringify(s.val(),null,2)],{type:'application/json'}),'drama-backup-'+today()+'.json');log('system','backup','',{ });toast(t('se.backupOk'));}).catch(fail);};
   document.addEventListener('click',e=>{
-    if(e.target.closest('[data-close]')){closeModals();return;}
-    if(e.target.classList&&e.target.classList.contains('scrim'))closeModals();
+    const c=e.target.closest('[data-close]');
+    if(c){const sc=c.closest('.scrim');if(sc)sc.classList.remove('on');else closeModals();return;}
+    if(e.target.classList&&e.target.classList.contains('scrim'))e.target.classList.remove('on');
   });
   document.addEventListener('langchange',()=>{
     if(role()==='head')$('attHeadNote').textContent=t('at.headNote',{dept:deptName(prof().department)});
     if(S.ready)log('system','lang','',{lang:I18N.lang});
     if($('importModal').classList.contains('on'))renderImport();
+    if($('eventModal').classList.contains('on'))renderPresetOptions();
     refresh();
   });
   document.addEventListener('auth-ready',()=>{S.ready=true;collectEnv();attach();applyRoleUI();});
